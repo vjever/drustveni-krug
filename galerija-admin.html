@@ -1,84 +1,42 @@
-<!DOCTYPE html>
-<html lang="hr">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Admin galerije | Društveni krug</title>
-<link rel="stylesheet" href="style.css">
-<style>
-.box{max-width:640px;margin:40px auto;background:rgba(255,255,255,.07);color:inherit;padding:28px;border-radius:14px;box-shadow:0 4px 16px rgba(0,0,0,.08)}
-.box label{display:block;margin:16px 0 6px;font-weight:600}
-.box input,.box textarea{width:100%;padding:11px;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.08);color:inherit;border-radius:8px;font:inherit;box-sizing:border-box}
-.box button{margin-top:18px;margin-right:8px;padding:12px 20px;border:0;border-radius:8px;background:#2563eb;color:#fff;font-weight:600;cursor:pointer}
-.box button.sec{background:#6b7280}.box button.del{background:#dc2626;padding:8px 12px;margin:0}
-.msg{margin-top:14px;font-weight:600}.ok{color:#15803d}.err{color:#b3261e}
-.item{display:flex;gap:14px;align-items:center;padding:12px 0;border-bottom:1px solid rgba(255,255,255,.15)}
-.item img,.item video{width:110px;height:75px;object-fit:cover;border-radius:8px;background:#eee}
-.item .meta{flex:1}.hidden{display:none}
-</style>
-</head>
-<body>
-<header><div class="wrap nav"><a class="brand" href="index.html"><span class="logo">DK</span>Društveni krug</a><nav aria-label="Glavna navigacija"><a href="index.html">O nama</a><a href="igre.html">Naše igre</a><a href="dogadaji.html">Događaji</a><a href="galerija.html">Galerija</a><a href="kontakt.html">Kontakt</a></nav></div></header>
-<main class="wrap">
-<div id="login" class="box">
-  <h1>Prijava</h1>
-  <label>Email</label><input id="email" type="email">
-  <label>Lozinka</label><input id="pw" type="password">
-  <button id="loginBtn">Prijava</button><div id="lmsg" class="msg"></div>
-</div>
-<div id="panel" class="box hidden">
-  <h1>Dodaj u galeriju</h1>
-  <label>Slika ili video</label><input id="file" type="file" accept="image/*,video/*">
-  <label>Naslov</label><input id="title" type="text">
-  <label>Opis (neobavezno)</label><textarea id="desc" rows="3"></textarea>
-  <button id="upBtn">Učitaj u galeriju</button><button id="outBtn" class="sec">Odjava</button>
-  <div id="umsg" class="msg"></div>
-  <h2 style="margin-top:34px">Postojeći sadržaj</h2><div id="list"></div>
-</div>
-</main>
-<footer><div class="wrap foot"><div>Društveni krug<address>Put malog Balana 6, 21000 Trogir</address></div><a href="mailto:gordan.belas@gmail.com">gordan.belas@gmail.com</a></div></footer><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="supabase-config.js"></script>
-<script>
-const client=window.supabaseClient||window.supabase_client||(typeof sb!=='undefined'?sb:null)||(typeof supabase!=='undefined'&&supabase.from?supabase:null);
-const B='gallery-media',$=id=>document.getElementById(id);
-const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const say=(el,t,ok)=>{el.textContent=t;el.className='msg '+(ok?'ok':'err')};
-if(!client) say($('lmsg'),'Supabase klijent nije pronađen u supabase-config.js.',false);
-$('loginBtn').onclick=async()=>{
-  const {error}=await client.auth.signInWithPassword({email:$('email').value.trim(),password:$('pw').value});
-  if(error) return say($('lmsg'),'Neispravan email ili lozinka.',false);
-  init();
-};
-$('outBtn').onclick=async()=>{await client.auth.signOut();location.reload()};
-$('upBtn').onclick=async()=>{
-  const f=$('file').files[0]; if(!f) return say($('umsg'),'Odaberi datoteku.',false);
-  $('upBtn').disabled=true; say($('umsg'),'Učitavam…',true);
-  try{
-    const ext=(f.name.split('.').pop()||'dat').toLowerCase();
-    const path=Date.now()+'-'+Math.random().toString(36).slice(2)+'.'+ext;
-    let r=await client.storage.from(B).upload(path,f,{cacheControl:'3600'}); if(r.error) throw r.error;
-    const url=client.storage.from(B).getPublicUrl(path).data.publicUrl;
-    r=await client.from('gallery_items').insert({title:$('title').value.trim()||null,description:$('desc').value.trim()||null,media_url:url,media_type:f.type.startsWith('video/')?'video':'image',storage_path:path}); if(r.error) throw r.error;
-    $('file').value='';$('title').value='';$('desc').value='';
-    say($('umsg'),'Dodano u galeriju.',true); load();
-  }catch(e){say($('umsg'),'Greška: '+(e.message||e),false)}
-  $('upBtn').disabled=false;
-};
+<!doctype html><html lang="hr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Galerija admin | Društveni krug</title><link rel="stylesheet" href="admin.css"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="supabase-config.js"></script></head><body><header><div class="wrap nav"><a class="brand" href="index.html"><span class="logo">DK</span>Društveni krug · Admin</a><nav><a href="admin.html">Natrag na administraciju</a><a href="galerija.html">Javna galerija</a></nav></div></header><main class="wrap"><h1>Galerija</h1><div id="status" aria-live="polite"></div><section id="app" class="hidden"><div class="panel"><h2>Dodaj sliku ili video</h2><form id="g-form"><label>Datoteka (slika ili video)<input id="g-file" type="file" accept="image/*,video/*" required></label><label>Naslov<input id="g-title" maxlength="140"></label><label>Opis<textarea id="g-desc" maxlength="1000"></textarea></label><button class="btn" id="g-save">Učitaj u galeriju</button></form></div><div class="panel"><h2>Sadržaj galerije</h2><div id="g-list"></div></div></section></main><footer><div class="wrap">Admin je samo za ovlaštenog administratora.</div></footer><script>
+"use strict";
+const $=id=>document.getElementById(id),BUCKET='gallery-media';
+const db=window.supabase.createClient(window.SUPABASE_URL,window.SUPABASE_PUBLISHABLE_KEY,{auth:{storage:window.sessionStorage}});
+function message(t,type='ok'){const s=$('status');s.innerHTML='';const d=document.createElement('div');d.className='status '+type;d.textContent=t;s.append(d)}
 async function load(){
-  const {data,error}=await client.from('gallery_items').select('*').order('created_at',{ascending:false});
-  if(error||!data.length){$('list').innerHTML='<p>Nema unosa.</p>';return}
-  $('list').innerHTML=data.map(i=>`<div class="item">${i.media_type==='video'?`<video src="${esc(i.media_url)}" muted></video>`:`<img src="${esc(i.media_url)}" alt="">`}<div class="meta"><strong>${esc(i.title||'Bez naslova')}</strong><br><small>${i.media_type==='video'?'Video':'Slika'}</small></div><button class="del" data-id="${i.id}" data-p="${esc(i.storage_path||'')}">Obriši</button></div>`).join('');
-  document.querySelectorAll('.del').forEach(b=>b.onclick=async()=>{
-    if(!confirm('Obrisati ovaj unos?')) return;
-    if(b.dataset.p) await client.storage.from(B).remove([b.dataset.p]);
-    await client.from('gallery_items').delete().eq('id',b.dataset.id); load();
-  });
+ const {data,error}=await db.from('gallery_items').select('*').order('created_at',{ascending:false});
+ if(error){message('Greška pri učitavanju: '+error.message,'error');return}
+ const root=$('g-list');root.replaceChildren();
+ if(!data.length){root.textContent='Galerija je prazna.';return}
+ for(const g of data){
+  const row=document.createElement('div');row.className='item';
+  const info=document.createElement('div');info.textContent=(g.media_type==='video'?'Video · ':'Slika · ')+(g.title||'Bez naslova');
+  const a=document.createElement('div');
+  const del=document.createElement('button');del.type='button';del.className='btn danger';del.textContent='Obriši';
+  del.onclick=async()=>{
+   if(!confirm('Obrisati ovaj unos iz galerije?'))return;
+   if(g.storage_path)await db.storage.from(BUCKET).remove([g.storage_path]);
+   const {error}=await db.from('gallery_items').delete().eq('id',g.id);
+   if(error)message(error.message,'error');else{message('Obrisano.');load()}};
+  a.append(del);row.append(info,a);root.append(row)}
 }
-async function init(){
-  const {data:{session}}=await client.auth.getSession();
-  if(session){$('login').classList.add('hidden');$('panel').classList.remove('hidden');load()}
-}
-if(client) init();
-</script>
-</body>
-</html>
+$('g-form').addEventListener('submit',async e=>{
+ e.preventDefault();const f=$('g-file').files[0];if(!f)return;
+ const btn=$('g-save');btn.disabled=true;message('Učitavam…');
+ try{
+  const ext=(f.name.split('.').pop()||'dat').toLowerCase().replace(/[^a-z0-9]/g,'');
+  const path=Date.now()+'-'+Math.random().toString(36).slice(2,8)+'.'+ext;
+  let r=await db.storage.from(BUCKET).upload(path,f,{cacheControl:'3600'});if(r.error)throw r.error;
+  const url=db.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
+  r=await db.from('gallery_items').insert({title:$('g-title').value.trim()||null,description:$('g-desc').value.trim()||null,media_url:url,media_type:f.type.startsWith('video/')?'video':'image',storage_path:path});
+  if(r.error){await db.storage.from(BUCKET).remove([path]);throw r.error}
+  $('g-form').reset();message('Dodano u galeriju.');load();
+ }catch(err){message('Nije spremljeno: '+(err.message||err),'error')}
+ btn.disabled=false;
+});
+(async()=>{
+ const {data:{session}}=await db.auth.getSession();
+ if(!session||session.user.app_metadata?.role!=='admin'){location.replace('admin.html');return}
+ $('app').classList.remove('hidden');load();
+})();
+</script></body></html>

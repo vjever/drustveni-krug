@@ -1,43 +1,20 @@
-<!DOCTYPE html>
-<html lang="hr">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Galerija | Društveni krug</title>
-<link rel="stylesheet" href="style.css">
-<style>
-.gallery-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:20px;margin-top:30px}
-.gallery-card{background:rgba(255,255,255,.07);color:inherit;border-radius:14px;overflow:hidden;box-shadow:0 4px 14px rgba(0,0,0,.08)}
-.gallery-media{width:100%;aspect-ratio:4/3;background:rgba(0,0,0,.2)}
-.gallery-media img,.gallery-media video{width:100%;height:100%;object-fit:cover;display:block}
-.gallery-info{padding:14px 16px}
-.gallery-info h3{margin:0 0 6px;font-size:1.05rem}
-.gallery-info p{margin:0;opacity:.8;font-size:.92rem;white-space:pre-line}
-#gallery-status{text-align:center;padding:40px 20px;opacity:.8}
-</style>
-</head>
-<body>
-<header><div class="wrap nav"><a class="brand" href="index.html"><span class="logo">DK</span>Društveni krug</a><nav aria-label="Glavna navigacija"><a href="index.html">O nama</a><a href="igre.html">Naše igre</a><a href="dogadaji.html">Događaji</a><a href="galerija.html" aria-current="page">Galerija</a><a href="kontakt.html">Kontakt</a></nav></div></header>
-<main class="wrap">
-  <h1>Galerija</h1>
-  <p>Fotografije i videozapisi s naših društvenih igara i događaja.</p>
-  <div id="gallery-status">Učitavam galeriju…</div>
-  <div id="gallery-grid" class="gallery-grid"></div>
-</main>
-<footer><div class="wrap foot"><div>Društveni krug<address>Put malog Balana 6, 21000 Trogir</address></div><a href="mailto:gordan.belas@gmail.com">gordan.belas@gmail.com</a></div></footer><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="supabase-config.js"></script>
-<script>
-const grid=document.getElementById('gallery-grid'),st=document.getElementById('gallery-status');
-const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+<!doctype html><html lang="hr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Galerija | Društveni krug</title><link rel="stylesheet" href="style.css"><style>[hidden]{display:none!important}.gal-media{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:10px;display:block;background:rgba(0,0,0,.25)}.gal-card h3{margin:12px 0 4px}.gal-card p{margin:0;white-space:pre-line;overflow-wrap:anywhere}</style></head><body><header><div class="wrap nav"><a class="brand" href="index.html"><span class="logo">DK</span>Društveni krug</a><nav aria-label="Glavna navigacija"><a href="index.html">O nama</a><a href="igre.html">Naše igre</a><a href="dogadaji.html">Događaji</a><a href="galerija.html" aria-current="page">Galerija</a><a href="kontakt.html">Kontakt</a></nav></div></header><main class="wrap"><h1>Galerija</h1><p class="intro">Fotografije i videozapisi s naših druženja i igraonica.</p><div id="gal-list" class="grid" aria-live="polite"></div><p id="gal-msg" class="intro"></p></main><footer><div class="wrap foot"><div>Društveni krug<address>Put malog Balana 6, 21000 Trogir</address></div><a href="mailto:gordan.belas@gmail.com">gordan.belas@gmail.com</a></div></footer><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="supabase-config.js"></script><script>
 (async()=>{
-  const client=window.supabaseClient||window.supabase_client||(typeof sb!=='undefined'?sb:null)||(typeof supabase!=='undefined'&&supabase.from?supabase:null);
-  if(!client){st.textContent='Supabase klijent nije pronađen u supabase-config.js.';return}
-  const {data,error}=await client.from('gallery_items').select('*').order('created_at',{ascending:false});
-  if(error){st.textContent='Nije moguće učitati galeriju (je li gallery-setup.sql pokrenut?).';return}
-  if(!data.length){st.textContent='Galerija je zasad prazna.';return}
-  st.style.display='none';
-  grid.innerHTML=data.map(i=>`<article class="gallery-card"><div class="gallery-media">${i.media_type==='video'?`<video controls preload="metadata" src="${esc(i.media_url)}"></video>`:`<img loading="lazy" src="${esc(i.media_url)}" alt="${esc(i.title)}">`}</div><div class="gallery-info"><h3>${esc(i.title||'Bez naslova')}</h3>${i.description?`<p>${esc(i.description)}</p>`:''}</div></article>`).join('');
+const msg=document.getElementById('gal-msg'),root=document.getElementById('gal-list');
+try{
+const db=window.supabase.createClient(window.SUPABASE_URL,window.SUPABASE_PUBLISHABLE_KEY);
+const {data,error}=await db.from('gallery_items').select('*').order('created_at',{ascending:false});
+if(error)throw error;
+if(!data.length){msg.textContent='Galerija je zasad prazna.';return}
+for(const i of data){
+const card=document.createElement('article');card.className='card gal-card';
+let m;
+if(i.media_type==='video'){m=document.createElement('video');m.controls=true;m.preload='metadata'}
+else{m=document.createElement('img');m.loading='lazy';m.alt=i.title||'Fotografija'}
+m.src=i.media_url;m.className='gal-media';card.append(m);
+const h=document.createElement('h3');h.textContent=i.title||'';if(i.title)card.append(h);
+if(i.description){const p=document.createElement('p');p.textContent=i.description;card.append(p)}
+root.append(card)}
+}catch(e){msg.textContent='Galerija privremeno nije dostupna.'}
 })();
-</script>
-</body>
-</html>
+</script></body></html>
