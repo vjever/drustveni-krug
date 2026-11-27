@@ -19,7 +19,6 @@ st.textContent=`
 #alati .step h3{font-size:1rem;opacity:.85}
 #alati .big{font-size:2rem;font-weight:800;min-height:2.6rem;margin:6px 0;overflow-wrap:anywhere}
 #alati .big.spin{opacity:.7}
-#alati .order{margin:8px 0 0;padding-left:22px}
 #alati .muted{opacity:.7;font-size:.9rem}
 #alati [hidden]{display:none!important}`;
 document.head.append(st);
@@ -44,14 +43,13 @@ host.innerHTML=`<h2>Alati za večer</h2><p class="intro">Ne možete se dogovorit
 <label class="check"><input type="checkbox" id="pl-diff"> Prvi igrač ne smije biti isti kao onaj koji prvi bira</label>
 <div class="row"><button class="btn" id="pl-go" type="button">Nasumično odaberi</button><button class="btn secondary" id="pl-clear" type="button">Očisti</button></div>
 <div id="pl-out" hidden aria-live="polite">
-<div class="step pick"><h3>1. Prvi bira rasu / fakciju / lika</h3><div class="big" id="pl-chooser"></div><p class="muted">Ostali biraju redom po ovom redoslijedu:</p><ol class="order" id="pl-choose-order"></ol></div>
-<div class="step pick"><h3>2. Prvi igra</h3><div class="big" id="pl-first"></div><p class="muted">Redoslijed igranja:</p><ol class="order" id="pl-play-order"></ol></div>
+<div class="step pick"><h3>1. Prvi bira rasu / fakciju / lika</h3><div class="big" id="pl-chooser"></div><p class="muted">Ostali biraju redom u smjeru kazaljke na satu.</p></div>
+<div class="step pick"><h3>2. Prvi igra</h3><div class="big" id="pl-first"></div><p class="muted">Ostali igraju redom u smjeru kazaljke na satu.</p></div>
 </div>
 </section>
 </div>`;
 const $=id=>host.querySelector('#'+id);
 const rnd=n=>{const a=new Uint32Array(1),lim=Math.floor(4294967296/n)*n;let x;do{crypto.getRandomValues(a);x=a[0]}while(x>=lim);return x%n};
-const shuffle=arr=>{const a=[...arr];for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
 function mk(t,x,c){const n=document.createElement(t);if(x!==undefined)n.textContent=x;if(c)n.className=c;return n}
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -114,21 +112,18 @@ async function spin(el,list,final){
  for(let i=0;i<steps;i++){el.textContent=list[rnd(list.length)];await sleep(60+i*12)}
  el.textContent=final;el.classList.remove('spin');
 }
-function fill(ol,arr){ol.replaceChildren(...arr.map(n=>mk('li',n)))}
 $('pl-go').onclick=async()=>{
  if(names.length<2)return;
  const btn=$('pl-go');btn.disabled=true;
- const chooseOrder=shuffle(names);
- let playOrder=shuffle(names);
- if($('pl-diff').checked&&playOrder[0]===chooseOrder[0]){const k=1+rnd(playOrder.length-1);[playOrder[0],playOrder[k]]=[playOrder[k],playOrder[0]]}
+ const chooser=names[rnd(names.length)];
+ let pool=names;
+ if($('pl-diff').checked)pool=names.filter(n=>n!==chooser);
+ const first=pool[rnd(pool.length)];
  $('pl-out').hidden=false;
- $('pl-choose-order').replaceChildren();$('pl-play-order').replaceChildren();
- $('pl-first').textContent='…';
- await spin($('pl-chooser'),names,chooseOrder[0]);
- fill($('pl-choose-order'),chooseOrder);
+ $('pl-chooser').textContent='…';$('pl-first').textContent='…';
+ await spin($('pl-chooser'),names,chooser);
  await sleep(300);
- await spin($('pl-first'),names,playOrder[0]);
- fill($('pl-play-order'),playOrder);
+ await spin($('pl-first'),pool,first);
  btn.disabled=false;btn.textContent='Ponovno nasumično';
 };
 renderChips();
