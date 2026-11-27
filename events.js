@@ -4,8 +4,22 @@
  const errorBox=document.getElementById('event-error');
  function el(tag,text){const n=document.createElement(tag);n.textContent=text;return n;}
  const css=document.createElement('style');
- css.textContent='.su-box{margin-top:14px;padding-top:14px;border-top:1px solid rgba(255,255,255,.12)}.su-seats{margin:0 0 10px;font-size:.95rem;opacity:.85}.su-form{display:grid;gap:10px;margin-top:12px}.su-form label{display:grid;gap:4px;font-size:.9rem}.su-form input,.su-form textarea,.su-form select{font:inherit;padding:9px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.25);background:rgba(0,0,0,.25);color:inherit;max-width:100%}.su-hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}.su-msg{margin:10px 0 0;padding:10px 12px;border-radius:8px;overflow-wrap:anywhere}.su-ok{background:rgba(60,160,100,.2)}.su-err{background:#49232d;color:#ffd4d4}.su-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}.su-code{font-family:monospace;user-select:all}';
+ css.textContent='.su-box{margin-top:14px;padding-top:14px;border-top:1px solid rgba(255,255,255,.12)}.su-seats{margin:0 0 10px;font-size:.95rem;opacity:.85}.su-form{display:grid;gap:10px;margin-top:12px}.su-form label{display:grid;gap:4px;font-size:.9rem}.su-form input,.su-form textarea,.su-form select{font:inherit;padding:9px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.25);background:rgba(0,0,0,.25);color:inherit;max-width:100%}.su-hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}.su-msg{margin:10px 0 0;padding:10px 12px;border-radius:8px;overflow-wrap:anywhere}.su-ok{background:rgba(60,160,100,.2)}.su-err{background:#49232d;color:#ffd4d4}.su-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}.su-code{font-family:monospace;user-select:all}.ev-cal{margin-top:12px}';
  document.head.append(css);
+ const pad=n=>String(n).padStart(2,'0');
+ const icsEsc=s=>String(s||'').replace(/\\/g,'\\\\').replace(/\r?\n/g,'\\n').replace(/,/g,'\\,').replace(/;/g,'\\;');
+ function downloadIcs(ev){
+  const [y,m,d]=ev.event_date.split('-').map(Number);
+  const [hh,mm]=String(ev.event_time).slice(0,5).split(':').map(Number);
+  const start=new Date(y,m-1,d,hh,mm),end=new Date(start.getTime()+2*3600*1000);
+  const f=t=>t.getFullYear()+pad(t.getMonth()+1)+pad(t.getDate())+'T'+pad(t.getHours())+pad(t.getMinutes())+'00';
+  const now=new Date();
+  const stamp=now.getUTCFullYear()+pad(now.getUTCMonth()+1)+pad(now.getUTCDate())+'T'+pad(now.getUTCHours())+pad(now.getUTCMinutes())+pad(now.getUTCSeconds())+'Z';
+  const lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Drustveni krug//Dogadaji//HR','CALSCALE:GREGORIAN','BEGIN:VEVENT','UID:'+ev.id+'@drustveni-krug','DTSTAMP:'+stamp,'DTSTART:'+f(start),'DTEND:'+f(end),'SUMMARY:'+icsEsc(ev.title),'DESCRIPTION:'+icsEsc(ev.description),'LOCATION:'+icsEsc(ev.location),'END:VEVENT','END:VCALENDAR'];
+  const blob=new Blob([lines.join('\r\n')+'\r\n'],{type:'text/calendar;charset=utf-8'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=(String(ev.title).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'dogadaj')+'.ics';
+  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+ }
  root.textContent='Učitavanje događaja…';
  try {
   const base=String(window.SUPABASE_URL||'').trim().replace(/\/+$/,'');
@@ -47,14 +61,30 @@
 
    const past=new Date(event.event_date+'T'+String(event.event_time).slice(0,5)+':00')<new Date();
    if(!past){
+    const calWrap=document.createElement('div');calWrap.className='ev-cal';
+    const cal=el('button','📅 Dodaj u kalendar');cal.type='button';cal.className='btn secondary';
+    cal.onclick=()=>downloadIcs(event);calWrap.append(cal);card.append(calWrap);
     const box=document.createElement('div');box.className='su-box';card.append(box);
     const cap=event.capacity?Number(event.capacity):null;
+    const cancelByCode=()=>{
+     const d=document.createElement('details');d.style.marginTop='10px';
+     d.append(el('summary','Imam kod za otkazivanje'));
+     const inp=Object.assign(document.createElement('input'),{placeholder:'kod za otkazivanje',style:'margin:8px 8px 0 0'});
+     const b=el('button','Otkaži');b.type='button';b.className='btn secondary';
+     const o=document.createElement('div');
+     b.onclick=async()=>{
+      try{const ok=await rpc('cancel_signup',{p_token:inp.value.trim()});
+       if(ok){const s=store.get();delete s[event.id];store.set(s);try{counts=Object.fromEntries((await rpc('event_signup_counts')).map(c=>[c.event_id,Number(c.taken)||0]))}catch{}render();}
+       else{o.className='su-msg su-err';o.textContent='Kod nije pronađen.'}}
+      catch{o.className='su-msg su-err';o.textContent='Otkazivanje nije uspjelo.'}
+     };
+     d.append(inp,b,o);return d;
+    };
     const render=()=>{
      box.replaceChildren();
      const taken=counts[event.id]||0;
      const left=cap?Math.max(cap-taken,0):null;
-     box.append(el('p',cap?('Slobodno mjesta: '+left+' / '+cap):('Prijavljeno osoba: '+taken)));
-     box.firstChild.className='su-seats';
+     const seats=el('p',cap?('Slobodno mjesta: '+left+' / '+cap):('Prijavljeno osoba: '+taken));seats.className='su-seats';box.append(seats);
      const mine=store.get()[event.id];
      const msg=document.createElement('div');
      if(mine){
@@ -88,8 +118,8 @@
      form.append(mk('Ime i prezime',nm),mk('Broj osoba',sz),mk('Kontakt',ct),mk('Napomena (neobavezno)',nt),hpw,go);
      const out=document.createElement('div');
      open.onclick=()=>{form.hidden=!form.hidden;if(!form.hidden)nm.focus()};
-     form.onsubmit=async ev=>{
-      ev.preventDefault();if(hp.value)return;
+     form.onsubmit=async e2=>{
+      e2.preventDefault();if(hp.value)return;
       go.disabled=true;out.replaceChildren();
       try{
        const token=await rpc('signup_for_event',{p_event_id:event.id,p_name:nm.value,p_party_size:Number(sz.value),p_contact:ct.value,p_note:nt.value||null});
@@ -99,20 +129,6 @@
       }catch(e){go.disabled=false;out.className='su-msg su-err';out.textContent=human(e.message)}
      };
      box.append(open,form,out,cancelByCode());
-    };
-    const cancelByCode=()=>{
-     const d=document.createElement('details');d.style.marginTop='10px';
-     d.append(el('summary','Imam kod za otkazivanje'));
-     const inp=Object.assign(document.createElement('input'),{placeholder:'kod za otkazivanje',style:'margin:8px 8px 0 0'});
-     const b=el('button','Otkaži');b.type='button';b.className='btn secondary';
-     const o=document.createElement('div');
-     b.onclick=async()=>{
-      try{const ok=await rpc('cancel_signup',{p_token:inp.value.trim()});
-       if(ok){const s=store.get();delete s[event.id];store.set(s);try{counts=Object.fromEntries((await rpc('event_signup_counts')).map(c=>[c.event_id,Number(c.taken)||0]))}catch{}render();}
-       else{o.className='su-msg su-err';o.textContent='Kod nije pronađen.'}}
-      catch{o.className='su-msg su-err';o.textContent='Otkazivanje nije uspjelo.'}
-     };
-     d.append(inp,b,o);return d;
     };
     render();
    }
