@@ -3,6 +3,9 @@
  const root=document.getElementById('event-list');
  const errorBox=document.getElementById('event-error');
  function el(tag,text){const n=document.createElement(tag);n.textContent=text;return n;}
+ const css=document.createElement('style');
+ css.textContent='.su-box{margin-top:14px;padding-top:14px;border-top:1px solid rgba(255,255,255,.12)}.su-seats{margin:0 0 10px;font-size:.95rem;opacity:.85}.su-form{display:grid;gap:10px;margin-top:12px}.su-form label{display:grid;gap:4px;font-size:.9rem}.su-form input,.su-form textarea,.su-form select{font:inherit;padding:9px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.25);background:rgba(0,0,0,.25);color:inherit;max-width:100%}.su-hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}.su-msg{margin:10px 0 0;padding:10px 12px;border-radius:8px;overflow-wrap:anywhere}.su-ok{background:rgba(60,160,100,.2)}.su-err{background:#49232d;color:#ffd4d4}.su-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}.su-code{font-family:monospace;user-select:all}';
+ document.head.append(css);
  root.textContent='Učitavanje događaja…';
  try {
   const base=String(window.SUPABASE_URL||'').trim().replace(/\/+$/,'');
@@ -10,12 +13,26 @@
   if(!base||!key||base.includes('PASTE_')||key.includes('PASTE_'))throw new Error('Nedostaje Project URL ili Publishable key u supabase-config.js.');
   const url=new URL(base);
   if(url.pathname!=='/'&&url.pathname!=='')throw new Error('Project URL mora biti osnovni URL bez /rest/v1 ili /auth/v1.');
+  const H={apikey:key,Accept:'application/json'};
   const endpoint=base+'/rest/v1/events?select=*&order=event_date.asc,event_time.asc';
-  const response=await fetch(endpoint,{headers:{apikey:key,Accept:'application/json'},cache:'no-store',signal:AbortSignal.timeout(20000)});
+  const response=await fetch(endpoint,{headers:H,cache:'no-store',signal:AbortSignal.timeout(20000)});
   const body=await response.text();let data;
   try{data=JSON.parse(body);}catch{throw new Error('Poslužitelj nije vratio JSON (HTTP '+response.status+').');}
   if(!response.ok)throw new Error('HTTP '+response.status+': '+(data.message||data.error||body));
   if(!Array.isArray(data))throw new Error('Neočekivan oblik podataka iz tablice events.');
+
+  const rpc=async(name,args)=>{
+   const r=await fetch(base+'/rest/v1/rpc/'+name,{method:'POST',headers:{...H,'Content-Type':'application/json'},body:JSON.stringify(args||{}),signal:AbortSignal.timeout(20000)});
+   const t=await r.text();let j=null;try{j=JSON.parse(t)}catch{}
+   if(!r.ok)throw new Error((j&&j.message)||('HTTP '+r.status));
+   return j;
+  };
+  let counts={};
+  try{(await rpc('event_signup_counts')).forEach(c=>{counts[c.event_id]=Number(c.taken)||0})}catch(e){console.warn('Brojači prijava nedostupni:',e)}
+  const store={get(){try{return JSON.parse(localStorage.getItem('dk_signups')||'{}')}catch{return {}}},set(v){try{localStorage.setItem('dk_signups',JSON.stringify(v))}catch{}}};
+  const ERR={EVENT_FULL:'Nema dovoljno slobodnih mjesta za traženi broj osoba.',EVENT_PAST:'Događaj je već prošao.',ALREADY_SIGNED:'S ovim kontaktom već postoji prijava za ovaj događaj.',EVENT_NOT_FOUND:'Događaj nije pronađen.'};
+  const human=m=>{for(const k in ERR)if(String(m).includes(k))return ERR[k];return 'Prijava nije uspjela. Pokušaj ponovno.'};
+
   root.replaceChildren();
   if(!data.length){root.append(el('p','Trenutačno nema javno dostupnih događaja.'));return;}
   for(const event of data){
@@ -27,6 +44,78 @@
    const description=el('p',event.description||'');description.style.whiteSpace='pre-line';
    card.append(stamp,el('h2',event.title),description,el('p','Lokacija: '+event.location));
    if(event.contact){const mail=el('a',event.contact);mail.href='mailto:'+encodeURIComponent(event.contact)+'?subject='+encodeURIComponent(event.title);card.append(mail);}
+
+   const past=new Date(event.event_date+'T'+String(event.event_time).slice(0,5)+':00')<new Date();
+   if(!past){
+    const box=document.createElement('div');box.className='su-box';card.append(box);
+    const cap=event.capacity?Number(event.capacity):null;
+    const render=()=>{
+     box.replaceChildren();
+     const taken=counts[event.id]||0;
+     const left=cap?Math.max(cap-taken,0):null;
+     box.append(el('p',cap?('Slobodno mjesta: '+left+' / '+cap):('Prijavljeno osoba: '+taken)));
+     box.firstChild.className='su-seats';
+     const mine=store.get()[event.id];
+     const msg=document.createElement('div');
+     if(mine){
+      msg.className='su-msg su-ok';
+      msg.append(el('span','Prijavljen/a si kao '+mine.name+'. Kod za otkazivanje: '));
+      msg.append(Object.assign(el('span',mine.token),{className:'su-code'}));
+      box.append(msg);
+      const act=document.createElement('div');act.className='su-actions';
+      const cancel=el('button','Otkaži prijavu');cancel.type='button';cancel.className='btn secondary';
+      cancel.onclick=async()=>{
+       if(!confirm('Otkazati prijavu?'))return;
+       cancel.disabled=true;
+       try{await rpc('cancel_signup',{p_token:mine.token});const s=store.get();delete s[event.id];store.set(s);counts[event.id]=Math.max((counts[event.id]||0)-mine.size,0);render();}
+       catch(e){cancel.disabled=false;msg.append(el('p','Otkazivanje nije uspjelo.'))}
+      };
+      act.append(cancel);box.append(act);
+      return;
+     }
+     if(cap&&left<=0){box.append(Object.assign(el('p','Sva mjesta su popunjena.'),{className:'su-msg su-err'}));
+      box.append(cancelByCode());return;}
+     const open=el('button','Prijavi se');open.type='button';open.className='btn';
+     const form=document.createElement('form');form.className='su-form';form.hidden=true;
+     const mk=(label,input)=>{const l=document.createElement('label');l.append(el('span',label),input);return l};
+     const nm=Object.assign(document.createElement('input'),{required:true,maxLength:80,minLength:2,autocomplete:'name'});
+     const sz=document.createElement('select');const maxSz=cap?Math.min(6,left):6;for(let i=1;i<=maxSz;i++)sz.append(Object.assign(el('option',String(i)),{value:i}));
+     const ct=Object.assign(document.createElement('input'),{required:true,maxLength:120,minLength:3,placeholder:'e-mail ili telefon'});
+     const nt=Object.assign(document.createElement('textarea'),{maxLength:300,rows:2});
+     const hp=Object.assign(document.createElement('input'),{tabIndex:-1,autocomplete:'off',name:'website'});
+     const hpw=document.createElement('div');hpw.className='su-hp';hpw.append(hp);
+     const go=el('button','Pošalji prijavu');go.className='btn';
+     form.append(mk('Ime i prezime',nm),mk('Broj osoba',sz),mk('Kontakt',ct),mk('Napomena (neobavezno)',nt),hpw,go);
+     const out=document.createElement('div');
+     open.onclick=()=>{form.hidden=!form.hidden;if(!form.hidden)nm.focus()};
+     form.onsubmit=async ev=>{
+      ev.preventDefault();if(hp.value)return;
+      go.disabled=true;out.replaceChildren();
+      try{
+       const token=await rpc('signup_for_event',{p_event_id:event.id,p_name:nm.value,p_party_size:Number(sz.value),p_contact:ct.value,p_note:nt.value||null});
+       const s=store.get();s[event.id]={token,name:nm.value.trim(),size:Number(sz.value)};store.set(s);
+       counts[event.id]=(counts[event.id]||0)+Number(sz.value);
+       render();
+      }catch(e){go.disabled=false;out.className='su-msg su-err';out.textContent=human(e.message)}
+     };
+     box.append(open,form,out,cancelByCode());
+    };
+    const cancelByCode=()=>{
+     const d=document.createElement('details');d.style.marginTop='10px';
+     d.append(el('summary','Imam kod za otkazivanje'));
+     const inp=Object.assign(document.createElement('input'),{placeholder:'kod za otkazivanje',style:'margin:8px 8px 0 0'});
+     const b=el('button','Otkaži');b.type='button';b.className='btn secondary';
+     const o=document.createElement('div');
+     b.onclick=async()=>{
+      try{const ok=await rpc('cancel_signup',{p_token:inp.value.trim()});
+       if(ok){const s=store.get();delete s[event.id];store.set(s);try{counts=Object.fromEntries((await rpc('event_signup_counts')).map(c=>[c.event_id,Number(c.taken)||0]))}catch{}render();}
+       else{o.className='su-msg su-err';o.textContent='Kod nije pronađen.'}}
+      catch{o.className='su-msg su-err';o.textContent='Otkazivanje nije uspjelo.'}
+     };
+     d.append(inp,b,o);return d;
+    };
+    render();
+   }
    root.append(card);
   }
  }catch(error){
