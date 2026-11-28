@@ -2,9 +2,9 @@
 [hidden]{display:none!important}.grid,.games{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}.game{display:flex;flex-direction:column;background:#171d35;border:1px solid #343e61;border-radius:16px;padding:22px}.game h2{font-size:1.2rem;margin:0 0 12px}.game p,.intro{color:#b7c1df}.hero{padding:35px 0 50px}h1{font-size:clamp(2rem,6vw,3.5rem);line-height:1.15}.tags{display:flex;gap:6px;flex-wrap:wrap}.tag{padding:3px 10px;border-radius:20px;background:#302955;color:#e0d6ff;font-size:.76rem}.learning{background:#513a22;color:#ffe0ab;border:1px solid #987447;padding:5px 10px;border-radius:8px;margin-bottom:12px;font-size:.8rem}.meta{margin-top:auto;font-size:.85rem;color:#c3cee9}.expansions{border-top:1px solid #394263;padding-top:12px;margin-top:14px;font-size:.86rem}.expansions ul{padding-left:18px}.toolbar{display:grid;grid-template-columns:2fr repeat(3,1fr);gap:12px}.results,.foot{display:flex;justify-content:space-between;gap:16px;align-items:center;flex-wrap:wrap}address{font-style:normal}.date{color:#7ae3c6;font-size:.9rem}select option{background:#0e1427;color:#fff}nav a[aria-current]{color:#fff}input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #35d9b6;outline-offset:3px}.btn{text-decoration:none;display:inline-block}.event{overflow-wrap:anywhere}@media(max-width:850px){.games,.grid,.toolbar{grid-template-columns:repeat(2,1fr)}}@media(max-width:600px){.games,.grid,.toolbar{grid-template-columns:1fr}}
 /* NAV v2: sticky pill navigacija + hamburger + logo */
 header{position:sticky;top:0;z-index:50;background:rgba(18,22,42,.78);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-bottom:1px solid rgba(124,92,255,.25)}
-.nav{padding:10px 0}
-.nav .brand{margin:0;display:inline-flex;align-items:center}
-.logo-img{width:40px;height:40px;border-radius:10px;margin-right:10px;object-fit:cover;background:#0d1020}
+.nav{padding:8px 0}
+.nav .brand{margin:0;display:inline-flex;align-items:center;font-size:1.1rem}
+.logo-img{width:80px;height:80px;border-radius:16px;margin-right:14px;object-fit:cover;background:#0d1020;flex:none}
 .nav nav{display:flex;gap:4px;padding:4px;border-radius:999px;background:#0e1427;border:1px solid #343e61}
 .nav nav a{margin:0;padding:8px 16px;border-radius:999px;color:#b7c1df;text-decoration:none;font-weight:600;font-size:.92rem;transition:background .2s,color .2s}
 .nav nav a:hover{background:#1d2547;color:#fff}
@@ -21,4 +21,5 @@ header{position:sticky;top:0;z-index:50;background:rgba(18,22,42,.78);-webkit-ba
 .js-nav .nav nav{display:none;flex-direction:column;border-radius:16px;padding:6px}
 .js-nav .nav-open .nav nav{display:flex}
 .js-nav .nav nav a{padding:12px 16px;border-radius:12px}
+.nav .brand{flex:1;min-width:0}
 }

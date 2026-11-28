@@ -1,4 +1,3 @@
-Kopiraj sve datoteke u korijen repozitorija (nav.js i logo.png su nove).
-NAPOMENA: logo.png NIJE u ZIP-u. Spremi generirani logo iz chata kao logo.png (ista mapa kao index.html) prije commita.
-Promjene: logo u headeru (logo.png), "Naše igre" -> "Igre" u navigaciji, Galerija dodana u navigaciju na Događaji, sticky pill nav + hamburger.
-Nije mijenjano: igra.html (ima svoj header iz statistike.css).
+Kopiraj datoteke u korijen repozitorija (nav.js je nova). Dodaj i logo.png (nije u ZIP-u) u istu mapu.
+Logo je 80x80 px (prije 40) na SVIM stranicama: index, igre, dogadaji, galerija, kontakt, igra.
+Zadržano: Igre u navigaciji, Galerija u navigaciji na Događajima, sticky pill nav, hamburger.
