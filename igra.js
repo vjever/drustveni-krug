@@ -8,10 +8,12 @@ if(!stats.has(r.member_id))stats.set(r.member_id,{n:0,ranks:{}});
 const s=stats.get(r.member_id);s.n++;s.ranks[r.rank]=(s.ranks[r.rank]||0)+1;max=Math.max(max,r.rank);}
 const list=[...stats.entries()].map(([mid,s])=>{const wins=s.ranks[1]||0;return{name:names.get(mid)||'Nepoznat član',n:s.n,wins,pct:s.n?wins/s.n*100:0,ranks:s.ranks};});
 const maxPlayed=Math.max(...list.map(x=>x.n));
+const places=(a,b)=>{for(let k=1;k<=max;k++){const d=(b.ranks[k]||0)-(a.ranks[k]||0);if(d)return d;}return 0;};
+const byName=(a,b)=>a.name.localeCompare(b.name,'hr');
 const sorters={
-wins:(a,b)=>b.wins-a.wins||b.pct-a.pct||b.n-a.n||a.name.localeCompare(b.name,'hr'),
-pct:(a,b)=>b.pct-a.pct||b.wins-a.wins||b.n-a.n||a.name.localeCompare(b.name,'hr'),
-played:(a,b)=>b.n-a.n||b.wins-a.wins||a.name.localeCompare(b.name,'hr')};
+wins:(a,b)=>places(a,b)||byName(a,b),
+pct:(a,b)=>b.pct-a.pct||places(a,b)||byName(a,b),
+played:(a,b)=>b.n-a.n||places(a,b)||byName(a,b)};
 const sortSel=D.el('select');
 [['wins','Broj pobjeda'],['pct','Postotak pobjeda'],['played','Broj odigranih partija']].forEach(([v,t])=>{const o=D.el('option',t);o.value=v;sortSel.append(o);});
 const minInp=D.el('input');minInp.type='number';minInp.min='1';minInp.max=String(maxPlayed);minInp.value='1';minInp.step='1';
