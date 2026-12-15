@@ -17,13 +17,13 @@ vis=document.createElement('select');[['public','Javni – otvoren za prijave dr
 date=inp('date',{required:true,min:iso});time=inp('time',{required:true,value:'18:00'});pl=inp('number',{required:true,min:1,max:12,step:1,value:4});
 have=inp('number',{required:true,min:1,max:12,step:1,value:1});haveField=field('Koliko igrača već imaš (uključujući sebe)?',have);
 sync=()=>{haveField.style.display=vis.value==='private'?'none':'block';};vis.addEventListener('change',sync);sync();
-nm=inp('text',{required:true,minLength:2,maxLength:80,autocomplete:'name'});ct=inp('text',{required:true,minLength:3,maxLength:120,placeholder:'e-mail ili telefon'});
+nm=inp('text',{required:true,minLength:2,maxLength:80,autocomplete:'name'});ct=inp('email',{required:true,minLength:5,maxLength:120,placeholder:'ime@primjer.hr',autocomplete:'email'});
 note=document.createElement('textarea');note.maxLength=500;note.rows=3;
 hp=inp('text',{tabIndex:-1,autocomplete:'off'});hp.style.cssText='position:absolute;left:-9999px;width:1px;height:1px;opacity:0';hp.setAttribute('aria-hidden','true');
 send=mk('button','Pošalji zahtjev','btn');send.type='submit';
 const close=mk('button','Zatvori','btn secondary');close.type='button';close.style.marginLeft='8px';close.onclick=()=>dlg.close();
 msg=mk('p','');msg.setAttribute('role','status');
-form.append(field('Vrsta događaja',vis),field('Datum',date),field('Vrijeme',time),field('Broj igrača (ukupno)',pl),haveField,field('Tvoje ime',nm),field('Kontakt (vidi samo administrator)',ct),field('Napomena (neobavezno)',note),hp,send,close,msg);
+form.append(field('Vrsta događaja',vis),field('Datum',date),field('Vrijeme',time),field('Broj igrača (ukupno)',pl),haveField,field('Tvoje ime',nm),field('E-mail (vidi samo administrator)',ct),field('Napomena (neobavezno)',note),hp,send,close,msg);
 form.addEventListener('submit',async e=>{e.preventDefault();if(hp.value)return;
 const total=Number(pl.value),priv=vis.value==='private',h=priv?total:Number(have.value);
 if(h>total){msg.textContent='Broj igrača koje već imaš ne može biti veći od ukupnog broja.';return;}
