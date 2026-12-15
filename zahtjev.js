@@ -7,6 +7,7 @@ const pill="display:inline-flex;align-items:center;gap:6px;padding:7px 14px;bord
 let dlg,form,title,msg,send,date,time,pl,nm,ct,note,hp,cur,vis,have,haveField,sync;
 function build(){
 dlg=document.createElement('dialog');
+const st=document.createElement('style');st.textContent='dialog input[type=date]::-webkit-calendar-picker-indicator,dialog input[type=time]::-webkit-calendar-picker-indicator{filter:invert(1) brightness(1.4);opacity:1;cursor:pointer;padding:4px;border-radius:6px}dialog input[type=date]::-webkit-calendar-picker-indicator:hover,dialog input[type=time]::-webkit-calendar-picker-indicator:hover{background:rgba(255,255,255,.18)}';document.head.append(st);
 dlg.style.cssText='max-width:480px;width:calc(100% - 32px);padding:0;border:1px solid rgba(167,139,250,.4);border-radius:16px;background:#161b3a;color:#e9e5ff';
 const inner=mk('div');inner.style.padding='24px';
 title=mk('h2','');
