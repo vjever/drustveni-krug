@@ -4,7 +4,7 @@ const mk=(t,x,c)=>{const n=document.createElement(t);if(x!=null)n.textContent=x;
 const inp=(type,attrs)=>{const i=document.createElement('input');i.type=type;Object.assign(i,attrs||{});return i;};
 const field=(label,input)=>{const l=mk('label',label+' ');l.style.cssText='display:block;margin:10px 0';input.style.cssText='display:block;width:100%;margin-top:4px;box-sizing:border-box';l.append(input);return l;};
 const pill="display:inline-flex;align-items:center;gap:6px;padding:7px 14px;border:1px solid rgba(167,139,250,.55);border-radius:999px;background:rgba(124,92,255,.14);color:#e9e5ff;cursor:pointer;font:600 .78rem/1 'Trebuchet MS','Segoe UI',system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase";
-let dlg,form,title,msg,send,date,time,pl,nm,ct,note,hp,cur;
+let dlg,form,title,msg,send,date,time,pl,nm,ct,note,hp,cur,vis,have,haveField,sync;
 function build(){
 dlg=document.createElement('dialog');
 dlg.style.cssText='max-width:480px;width:calc(100% - 32px);padding:0;border:1px solid rgba(167,139,250,.4);border-radius:16px;background:#161b3a;color:#e9e5ff';
@@ -13,20 +13,27 @@ title=mk('h2','');
 const intro=mk('p','Pošalji prijedlog datuma i broja igrača. Termin postaje javni događaj tek kad ga administrator odobri.','muted');
 form=document.createElement('form');
 const iso=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
+vis=document.createElement('select');[['public','Javni – otvoren za prijave drugih'],['private','Privatni – samo moje društvo']].forEach(([v,t])=>{const o=mk('option',t);o.value=v;vis.append(o);});
 date=inp('date',{required:true,min:iso});time=inp('time',{required:true,value:'18:00'});pl=inp('number',{required:true,min:1,max:12,step:1,value:4});
+have=inp('number',{required:true,min:1,max:12,step:1,value:1});haveField=field('Koliko igrača već imaš (uključujući sebe)?',have);
+sync=()=>{haveField.style.display=vis.value==='private'?'none':'block';};vis.addEventListener('change',sync);sync();
 nm=inp('text',{required:true,minLength:2,maxLength:80,autocomplete:'name'});ct=inp('text',{required:true,minLength:3,maxLength:120,placeholder:'e-mail ili telefon'});
 note=document.createElement('textarea');note.maxLength=500;note.rows=3;
 hp=inp('text',{tabIndex:-1,autocomplete:'off'});hp.style.cssText='position:absolute;left:-9999px;width:1px;height:1px;opacity:0';hp.setAttribute('aria-hidden','true');
 send=mk('button','Pošalji zahtjev','btn');send.type='submit';
 const close=mk('button','Zatvori','btn secondary');close.type='button';close.style.marginLeft='8px';close.onclick=()=>dlg.close();
 msg=mk('p','');msg.setAttribute('role','status');
-form.append(field('Datum',date),field('Vrijeme',time),field('Broj igrača',pl),field('Tvoje ime',nm),field('Kontakt (vidi samo administrator)',ct),field('Napomena (neobavezno)',note),hp,send,close,msg);
-form.addEventListener('submit',async e=>{e.preventDefault();if(hp.value)return;send.disabled=true;msg.textContent='Šaljem…';
+form.append(field('Vrsta događaja',vis),field('Datum',date),field('Vrijeme',time),field('Broj igrača (ukupno)',pl),haveField,field('Tvoje ime',nm),field('Kontakt (vidi samo administrator)',ct),field('Napomena (neobavezno)',note),hp,send,close,msg);
+form.addEventListener('submit',async e=>{e.preventDefault();if(hp.value)return;
+const total=Number(pl.value),priv=vis.value==='private',h=priv?total:Number(have.value);
+if(h>total){msg.textContent='Broj igrača koje već imaš ne može biti veći od ukupnog broja.';return;}
+if(!priv&&h>=total){msg.textContent='Za javni događaj mora ostati barem jedno slobodno mjesto. Ako već imaš sve igrače, odaberi privatni događaj.';return;}
+send.disabled=true;msg.textContent='Šaljem…';
 const base=window.SUPABASE_URL.replace(/\/+$/,''),key=window.SUPABASE_PUBLISHABLE_KEY;
-const body={game_id:cur.id,game_name:cur.name,requested_date:date.value,requested_time:time.value,players:Number(pl.value),name:nm.value.trim(),contact:ct.value.trim(),note:note.value.trim()||null};
+const body={game_id:cur.id,game_name:cur.name,requested_date:date.value,requested_time:time.value,players:total,visibility:vis.value,players_have:h,name:nm.value.trim(),contact:ct.value.trim(),note:note.value.trim()||null};
 try{const res=await fetch(base+'/rest/v1/event_requests',{method:'POST',headers:{apikey:key,'Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify(body)});
 if(!res.ok){const j=await res.json().catch(()=>({}));throw Error(j.message||'HTTP '+res.status);}
-form.reset();time.value='18:00';pl.value=4;msg.textContent='Zahtjev je poslan. Termin će biti objavljen kad ga administrator odobri.';}
+form.reset();time.value='18:00';pl.value=4;have.value=1;sync();msg.textContent='Zahtjev je poslan. Termin će biti objavljen kad ga administrator odobri.';}
 catch(err){msg.textContent='Slanje nije uspjelo: '+err.message;}finally{send.disabled=false;}});
 inner.append(title,intro,form);dlg.append(inner);
 dlg.addEventListener('click',e=>{if(e.target===dlg)dlg.close();});
