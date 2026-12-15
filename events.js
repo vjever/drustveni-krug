@@ -64,6 +64,7 @@
     const calWrap=document.createElement('div');calWrap.className='ev-cal';
     const cal=el('button','📅 Dodaj u kalendar');cal.type='button';cal.className='btn secondary';
     cal.onclick=()=>downloadIcs(event);calWrap.append(cal);card.append(calWrap);
+    if(event.is_private){const pv=el('p','🔒 Privatni događaj – prijave nisu potrebne.');pv.className='su-seats';pv.style.marginTop='12px';card.append(pv);root.append(card);continue;}
     const box=document.createElement('div');box.className='su-box';card.append(box);
     const cap=event.capacity?Number(event.capacity):null;
     const cancelByCode=()=>{
