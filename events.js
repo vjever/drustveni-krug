@@ -4,7 +4,7 @@
  const errorBox=document.getElementById('event-error');
  function el(tag,text){const n=document.createElement(tag);n.textContent=text;return n;}
  const css=document.createElement('style');
- css.textContent='.su-box{margin-top:14px;padding-top:14px;border-top:1px solid rgba(255,255,255,.12)}.su-seats{margin:0 0 10px;font-size:.95rem;opacity:.85}.su-form{display:grid;gap:10px;margin-top:12px}.su-form label{display:grid;gap:4px;font-size:.9rem}.su-form input,.su-form textarea,.su-form select{font:inherit;padding:9px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.25);background:rgba(0,0,0,.25);color:inherit;max-width:100%}.su-hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}.su-msg{margin:10px 0 0;padding:10px 12px;border-radius:8px;overflow-wrap:anywhere}.su-ok{background:rgba(60,160,100,.2)}.su-err{background:#49232d;color:#ffd4d4}.su-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}.su-code{font-family:monospace;user-select:all}.ev-cal{margin-top:12px}';
+ css.textContent='.su-box{margin-top:14px;padding-top:14px;border-top:1px solid rgba(255,255,255,.12)}.su-seats{margin:0 0 10px;font-size:.95rem;opacity:.85}.su-form{display:grid;gap:10px;margin-top:12px}.su-form label{display:grid;gap:4px;font-size:.9rem}.su-form input,.su-form textarea,.su-form select{font:inherit;padding:9px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.25);background:rgba(0,0,0,.25);color:inherit;max-width:100%}.su-hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}.su-msg{margin:10px 0 0;padding:10px 12px;border-radius:8px;overflow-wrap:anywhere}.su-ok{background:rgba(60,160,100,.2)}.su-err{background:#49232d;color:#ffd4d4}.su-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}.su-code{font-family:monospace;user-select:all}.ev-cal{margin-top:12px}.su-names{margin:0 0 10px;font-size:.9rem;opacity:.8}';
  document.head.append(css);
  const pad=n=>String(n).padStart(2,'0');
  const icsEsc=s=>String(s||'').replace(/\\/g,'\\\\').replace(/\r?\n/g,'\\n').replace(/,/g,'\\,').replace(/;/g,'\\;');
@@ -43,6 +43,9 @@
   };
   let counts={};
   try{(await rpc('event_signup_counts')).forEach(c=>{counts[c.event_id]=Number(c.taken)||0})}catch(e){console.warn('Brojači prijava nedostupni:',e)}
+  let names={};
+  const loadNames=async()=>{try{const n={};(await rpc('event_signup_names')).forEach(r=>{(n[r.event_id]=n[r.event_id]||[]).push(r)});names=n}catch(e){console.warn('Imena prijavljenih nedostupna:',e)}};
+  await loadNames();
   const store={get(){try{return JSON.parse(localStorage.getItem('dk_signups')||'{}')}catch{return {}}},set(v){try{localStorage.setItem('dk_signups',JSON.stringify(v))}catch{}}};
   const ERR={EVENT_FULL:'Nema dovoljno slobodnih mjesta za traženi broj osoba.',EVENT_PAST:'Događaj je već prošao.',ALREADY_SIGNED:'S ovim kontaktom već postoji prijava za ovaj događaj.',EVENT_NOT_FOUND:'Događaj nije pronađen.'};
   const human=m=>{for(const k in ERR)if(String(m).includes(k))return ERR[k];return 'Prijava nije uspjela. Pokušaj ponovno.'};
@@ -75,7 +78,7 @@
      const o=document.createElement('div');
      b.onclick=async()=>{
       try{const ok=await rpc('cancel_signup',{p_token:inp.value.trim()});
-       if(ok){const s=store.get();delete s[event.id];store.set(s);try{counts=Object.fromEntries((await rpc('event_signup_counts')).map(c=>[c.event_id,Number(c.taken)||0]))}catch{}render();}
+       if(ok){const s=store.get();delete s[event.id];store.set(s);try{counts=Object.fromEntries((await rpc('event_signup_counts')).map(c=>[c.event_id,Number(c.taken)||0]))}catch{}await loadNames();render();}
        else{o.className='su-msg su-err';o.textContent='Kod nije pronađen.'}}
       catch{o.className='su-msg su-err';o.textContent='Otkazivanje nije uspjelo.'}
      };
@@ -86,6 +89,8 @@
      const taken=counts[event.id]||0;
      const left=cap?Math.max(cap-taken,0):null;
      const seats=el('p',cap?('Slobodno mjesta: '+left+' / '+cap):('Prijavljeno osoba: '+taken));seats.className='su-seats';box.append(seats);
+     const nl=names[event.id];
+     if(nl&&nl.length){const np=el('p',nl.map(n=>n.short_name+(Number(n.party_size)>1?' (+'+(Number(n.party_size)-1)+')':'')).join(', '));np.className='su-names';box.append(np);}
      const mine=store.get()[event.id];
      const msg=document.createElement('div');
      if(mine){
@@ -98,7 +103,7 @@
       cancel.onclick=async()=>{
        if(!confirm('Otkazati prijavu?'))return;
        cancel.disabled=true;
-       try{await rpc('cancel_signup',{p_token:mine.token});const s=store.get();delete s[event.id];store.set(s);counts[event.id]=Math.max((counts[event.id]||0)-mine.size,0);render();}
+       try{await rpc('cancel_signup',{p_token:mine.token});const s=store.get();delete s[event.id];store.set(s);counts[event.id]=Math.max((counts[event.id]||0)-mine.size,0);await loadNames();render();}
        catch(e){cancel.disabled=false;msg.append(el('p','Otkazivanje nije uspjelo.'))}
       };
       act.append(cancel);box.append(act);
@@ -126,6 +131,7 @@
        const token=await rpc('signup_for_event',{p_event_id:event.id,p_name:nm.value,p_party_size:Number(sz.value),p_contact:ct.value,p_note:nt.value||null});
        const s=store.get();s[event.id]={token,name:nm.value.trim(),size:Number(sz.value)};store.set(s);
        counts[event.id]=(counts[event.id]||0)+Number(sz.value);
+       await loadNames();
        render();
       }catch(e){go.disabled=false;out.className='su-msg su-err';out.textContent=human(e.message)}
      };
