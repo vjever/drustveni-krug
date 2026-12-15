@@ -59,4 +59,20 @@ const d=await r.json();const g=d&&d[0];if(!g)return;
 const p=mk('p','');p.style.margin='20px 0';p.append(btnFor(g.id,g.name));
 document.getElementById('competitive').before(p);
 }catch(e){console.error(e);}});}
+const rq=document.getElementById('request-event');
+if(rq){(async()=>{try{
+const base=String(window.SUPABASE_URL||'').trim().replace(/\/+$/,''),key=String(window.SUPABASE_PUBLISHABLE_KEY||'').trim();
+if(!base||!key||base.includes('PASTE_')||key.includes('PASTE_'))return;
+const r=await fetch(base+'/rest/v1/games?select=id,name&order=name.asc',{headers:{apikey:key,Accept:'application/json'},cache:'no-store',signal:AbortSignal.timeout(15000)});
+if(!r.ok)return;const games=await r.json();if(!Array.isArray(games)||!games.length)return;
+rq.append(mk('h2','Zatraži novi događaj'),mk('p','Odaberi igru koju bi želio/željela igrati i predloži termin. Termin postaje javni događaj tek kad ga administrator odobri.','intro'));
+const row=document.createElement('div');row.style.cssText='display:flex;gap:12px;flex-wrap:wrap;align-items:center';
+const sel=document.createElement('select');sel.setAttribute('aria-label','Odaberi igru');sel.style.cssText='flex:1;min-width:220px;width:auto;margin:0';
+sel.append(Object.assign(mk('option','Odaberi igru…'),{value:''}));
+games.forEach(g=>sel.append(Object.assign(mk('option',g.name),{value:g.id})));
+const go=mk('button','Predloži termin','btn');go.type='button';go.disabled=true;go.style.margin='0';
+sel.addEventListener('change',()=>{go.disabled=!sel.value;});
+go.addEventListener('click',()=>{if(!sel.value)return;open(sel.value,sel.options[sel.selectedIndex].textContent);});
+row.append(sel,go);rq.append(row);rq.hidden=false;
+}catch(e){console.warn('Zatraži događaj:',e);}})();}
 })();
