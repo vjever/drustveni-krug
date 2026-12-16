@@ -1,0 +1,120 @@
+"use strict";
+(()=>{
+const root=document.getElementById('profil'),NS='http://www.w3.org/2000/svg';
+const el=(t,x,c)=>{const n=document.createElement(t);if(x!=null)n.textContent=x;if(c)n.className=c;return n;};
+const sv=(t,a,x)=>{const n=document.createElementNS(NS,t);for(const k in a)n.setAttribute(k,a[k]);if(x!=null)n.textContent=x;return n;};
+const INK='#e9e5ff',MUTE='#aab5d4',GRID='rgba(255,255,255,.14)',ACC='#a78bfa',WIN='#34d399';
+const pct=x=>Math.round(x)+' %';
+async function page(build){const out=[];for(let o=0;;o+=500){const {data,error}=await build().range(o,o+499);if(error)throw error;out.push(...data);if(data.length<500)return out;}}
+async function byIds(sb,table,col,ids,sel,orders){const out=[];for(let i=0;i<ids.length;i+=50){const part=ids.slice(i,i+50);out.push(...await page(()=>orders.reduce((q,c)=>q.order(c),sb.from(table).select(sel).in(col,part))));}return out;}
+function monthSeries(entries){
+ const now=new Date(),dates=entries.map(e=>e.date).sort();
+ let start=new Date(now.getFullYear(),now.getMonth()-11,1);
+ if(dates.length){const f=new Date(dates[0]+'T12:00:00');if(f>start)start=new Date(f.getFullYear(),f.getMonth(),1);}
+ const out=[];
+ for(let d=new Date(start);d<=now;d=new Date(d.getFullYear(),d.getMonth()+1,1)){const mm=String(d.getMonth()+1).padStart(2,'0');out.push({k:d.getFullYear()+'-'+mm,label:mm+'/'+String(d.getFullYear()).slice(2),n:0,w:0});}
+ for(const e of entries){const s=out.find(x=>x.k===e.date.slice(0,7));if(s){s.n++;if(e.win)s.w++;}}
+ return out;
+}
+function bars(data){
+ const W=640,H=280,L=34,R=10,T=34,B=36,iw=W-L-R,ih=H-T-B;
+ const svg=sv('svg',{viewBox:'0 0 '+W+' '+H,width:'100%',role:'img','aria-label':'Graf partija i pobjeda po mjesecima'});
+ const max=Math.max(1,...data.map(d=>d.n)),step=max<=5?1:Math.ceil(max/5),top=Math.ceil(max/step)*step;
+ for(let v=0;v<=top;v+=step){const y=T+ih-v/top*ih;svg.append(sv('line',{x1:L,x2:W-R,y1:y,y2:y,stroke:GRID}),sv('text',{x:L-6,y:y+4,'text-anchor':'end','font-size':11,fill:MUTE},v));}
+ const gw=iw/data.length,bw=Math.min(22,gw/2-3);
+ data.forEach((d,i)=>{
+  const cx=L+gw*i+gw/2;
+  [[d.n,ACC,-bw-1,'Partije'],[d.w,WIN,1,'Pobjede']].forEach(([v,c,dx,nm])=>{
+   const h=v/top*ih,r=sv('rect',{x:cx+dx,y:T+ih-h,width:bw,height:h,fill:c,rx:2});
+   r.append(sv('title',{},d.label+' · '+nm+': '+v));svg.append(r);
+   if(v>0)svg.append(sv('text',{x:cx+dx+bw/2,y:T+ih-h-4,'text-anchor':'middle','font-size':10,fill:INK},v));
+  });
+  svg.append(sv('text',{x:cx,y:H-B+16,'text-anchor':'middle','font-size':11,fill:MUTE},d.label));
+ });
+ svg.append(sv('rect',{x:L,y:8,width:12,height:12,fill:ACC,rx:2}),sv('text',{x:L+18,y:18,'font-size':12,fill:INK},'Partije'),sv('rect',{x:L+90,y:8,width:12,height:12,fill:WIN,rx:2}),sv('text',{x:L+108,y:18,'font-size':12,fill:INK},'Pobjede'));
+ return svg;
+}
+function radar(cats){
+ const W=600,H=470,cx=W/2,cy=H/2+4,R=150,n=cats.length;
+ const svg=sv('svg',{viewBox:'0 0 '+W+' '+H,width:'100%',role:'img','aria-label':'Spider dijagram uspješnosti po kategorijama igara'});
+ const pt=(i,f)=>{const a=-Math.PI/2+i*2*Math.PI/n;return [cx+Math.cos(a)*R*f,cy+Math.sin(a)*R*f];};
+ [.25,.5,.75,1].forEach(f=>svg.append(sv('polygon',{points:cats.map((_,i)=>pt(i,f).map(v=>v.toFixed(1)).join(',')).join(' '),fill:'none',stroke:GRID})));
+ [25,50,75,100].forEach(v=>svg.append(sv('text',{x:cx+4,y:cy-R*v/100-2,'font-size':9,fill:MUTE},v+'%')));
+ cats.forEach((c,i)=>{
+  const [x,y]=pt(i,1);svg.append(sv('line',{x1:cx,y1:cy,x2:x,y2:y,stroke:GRID}));
+  const [lx,ly]=pt(i,1.14),anchor=Math.abs(lx-cx)<8?'middle':(lx>cx?'start':'end');
+  const words=c.name.split(' ');let lines=[c.name];
+  if(c.name.length>13&&words.length>1){const mid=Math.ceil(words.length/2);lines=[words.slice(0,mid).join(' '),words.slice(mid).join(' ')];}
+  lines.push('('+c.n+')');
+  const t=sv('text',{x:lx,y:ly-(lines.length-1)*6,'text-anchor':anchor,'font-size':11,fill:c.n?INK:MUTE});
+  lines.forEach((ln,k)=>t.append(sv('tspan',{x:lx,dy:k?13:0},ln)));svg.append(t);
+ });
+ svg.append(sv('polygon',{points:cats.map((c,i)=>pt(i,c.score/100).map(v=>v.toFixed(1)).join(',')).join(' '),fill:'rgba(167,139,250,.35)',stroke:ACC,'stroke-width':2}));
+ cats.forEach((c,i)=>{const [x,y]=pt(i,c.score/100),d=sv('circle',{cx:x,cy:y,r:4,fill:c.n?ACC:MUTE});d.append(sv('title',{},c.name+': '+(c.n?pct(c.score)+' uspješnost, '+c.n+' partija':'nema partija')));svg.append(d);});
+ return svg;
+}
+let run=0;
+async function load(){
+ const my=++run,sb=window.dkSb,u=window.DKUser;
+ root.replaceChildren();
+ if(!u){root.append(el('p','Prijavi se (gumb Prijava gore) da vidiš svoj profil.'));return;}
+ root.append(el('p','Učitavanje…'));
+ try{
+  const link=await sb.from('member_accounts').select('member_id').eq('user_id',u.id).maybeSingle();
+  if(link.error)throw link.error;
+  if(my!==run)return;
+  if(!link.data){root.replaceChildren(el('p','Tvoj račun još nije povezan s članom udruge, pa nema partija za prikaz. Javi administratoru pod kojim imenom igraš u evidenciji partija.'));return;}
+  const mid=link.data.member_id;
+  const [mem,res,games]=await Promise.all([
+   sb.from('members').select('id,name').eq('id',mid).single(),
+   page(()=>sb.from('match_results').select('match_id,member_id,rank,score').eq('member_id',mid).order('match_id')),
+   page(()=>sb.from('games').select('id,name,category').order('id'))
+  ]);
+  if(mem.error)throw mem.error;
+  const myRes=new Map(res.map(r=>[r.match_id,r]));
+  const matches=await byIds(sb,'matches','id',[...myRes.keys()],'id,game_id,played_on,mode,outcome',['id']);
+  const compIds=matches.filter(m=>m.mode==='competitive').map(m=>m.id);
+  const others=await byIds(sb,'match_results','match_id',compIds,'match_id,member_id',['match_id','member_id']);
+  if(my!==run)return;
+  const gm=new Map(games.map(g=>[g.id,g])),size=new Map();
+  others.forEach(r=>size.set(r.match_id,(size.get(r.match_id)||0)+1));
+  const entries=matches.map(m=>{
+   const r=myRes.get(m.id),g=gm.get(m.game_id),comp=m.mode==='competitive',n=size.get(m.id)||0;
+   const win=comp?r.rank===1:m.outcome==='win';
+   const score=comp?(n>1&&r.rank?(n-r.rank)/(n-1)*100:(win?100:0)):(win?100:0);
+   return {date:m.played_on,game:g?g.name:'Nepoznata igra',cat:(g&&g.category)||'Ostalo',comp,rank:r.rank,n,win,score};
+  }).sort((a,b)=>b.date.localeCompare(a.date));
+  root.replaceChildren();
+  const total=entries.length,wins=entries.filter(e=>e.win).length;
+  const box1=el('section',null,'stats-box');
+  box1.append(el('h2',mem.data.name));
+  if(!total){box1.append(el('p','Za tebe još nema upisanih partija.'));root.append(box1);return;}
+  const comp=entries.filter(e=>e.comp),coop=entries.filter(e=>!e.comp);
+  box1.append(el('p','Odigrano partija: '+total+' · Pobjeda: '+wins+' · Postotak pobjeda: '+pct(wins/total*100)),el('p','Natjecateljske: '+comp.length+' (pobjeda '+comp.filter(e=>e.win).length+') · Kooperativne: '+coop.length+' (pobjeda '+coop.filter(e=>e.win).length+')','muted'));
+  root.append(box1);
+  const box2=el('section',null,'stats-box');
+  box2.append(el('h2','Partije i pobjede po mjesecima'),el('p','Pobjeda je 1. mjesto u natjecateljskoj partiji ili zajednička pobjeda u kooperativnoj.','muted'),bars(monthSeries(entries)));
+  root.append(box2);
+  const catNames=[...new Set(games.map(g=>g.category).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'hr'));
+  const cats=catNames.map(name=>{const es=entries.filter(e=>e.cat===name);return {name,n:es.length,wins:es.filter(e=>e.win).length,score:es.length?es.reduce((s,e)=>s+e.score,0)/es.length:0};});
+  const box3=el('section',null,'stats-box');
+  box3.append(el('h2','Uspješnost po kategorijama igara'),el('p','Uspješnost jedne partije: pobjeda je 100 %, zadnje mjesto 0 %, a ostala mjesta su razmjerno između. U kooperativnim partijama pobjeda je 100 %, a poraz 0 %. Kategorija prikazuje prosjek tvojih partija; broj u zagradi je broj odigranih partija.','muted'));
+  if(cats.length>=3)box3.append(radar(cats));
+  box3.append(window.DK.table(['Kategorija','Partije','Pobjede','Uspješnost'],cats.map(c=>[c.name,c.n,c.wins,c.n?pct(c.score):'—'])));
+  root.append(box3);
+  const box4=el('section',null,'stats-box');
+  box4.append(el('h2','Posljednje partije'),window.DK.table(['Datum','Igra','Ishod'],entries.slice(0,10).map(e=>[window.DK.date(e.date),e.game,e.comp?(e.rank?e.rank+'. mjesto od '+e.n:'—'):(e.win?'Zajednička pobjeda':'Zajednički poraz')])));
+  root.append(box4);
+ }catch(e){
+  if(my!==run)return;
+  root.replaceChildren(el('p','Profil se nije mogao učitati: '+(e.message||e)+' Ako se ovo ponavlja, administrator treba pokrenuti povezivanje-clanova.sql u Supabaseu.','stats-error'));
+  console.error(e);
+ }
+}
+let tries=0;
+(function wait(){
+ if(window.dkSb&&window.DKUser!==undefined){load();window.addEventListener('dk-auth',load);}
+ else if(tries++<100)setTimeout(wait,100);
+ else root.textContent='Prijava nije dostupna. Osvježi stranicu.';
+})();
+})();
