@@ -22,6 +22,7 @@ const kp=$('kpis');
 if(!loaded)kp.textContent='Učitavam…';
 try{
 const [events,signups,requests,matches,members,games]=await Promise.all([q('events','id,title,event_date,event_time,capacity,is_private'),q('event_signups','event_id,party_size'),q('event_requests','game_id,game_name,status,requested_date'),q('matches','id,game_id,played_on'),q('members','id'),q('games','id,name')]);
+let acc=null,usr=null;try{acc=await q('member_accounts','member_id,user_id');const ur=await db.rpc('admin_list_users');if(ur.error)throw ur.error;usr=ur.data||[];}catch(e){acc=null;usr=null;}
 charts.forEach(c=>c.destroy());charts=[];
 const now=new Date(),today=iso(now);
 const evAt=e=>new Date(e.event_date+'T'+String(e.event_time).slice(0,5)+':00');
@@ -37,12 +38,18 @@ const mMonth=matches.filter(m=>String(m.played_on).slice(0,7)===month).length;
 const cnt={};matches.forEach(m=>{cnt[m.game_id]=(cnt[m.game_id]||0)+1;});
 const top=Object.entries(cnt).sort((a,b)=>b[1]-a[1])[0];
 const next=upcoming[0];
+const linkedIds=new Set((acc||[]).map(a=>String(a.member_id)));
+const linked=members.filter(m=>linkedIds.has(String(m.id))).length,waiting=members.length-linked;
+const linkedUsers=new Set((acc||[]).map(a=>a.user_id));
+const freeUsers=usr?usr.filter(u=>!linkedUsers.has(u.id)).length:0;
 kp.replaceChildren(
 kpi(String(pending),'Zahtjeva na čekanju',pending?'Otvori zahtjeve →':'',()=>{const b=document.querySelector('[data-tab="requests"]');if(b)b.click();}),
 kpi(next?fmt(next.event_date):'—','Sljedeći događaj',next?cut(next.title,28)+' · '+(taken[next.id]||0)+' / '+(next.capacity||'∞')+' prijavljeno':'Nema nadolazećih događaja'),
 kpi(String(pub30),'Javnih događaja u 30 dana',pub30===0?'Vrijeme je za unos novih':''),
 kpi(String(games.length),'Igara u zbirci'),
-kpi(String(members.length),'Članova'),
+kpi(String(members.length),'Članova',acc?linked+' povezano s računom':'Povezivanje računa nije postavljeno'),
+kpi(acc?String(waiting):'—','Članova čeka račun',acc?(waiting?'Poveži u Rezultati →':'Svi su povezani'):'Pokreni povezivanje-clanova.sql',acc&&waiting?()=>{location.href='rezultati-admin.html';}:null),
+kpi(usr?String(usr.length):'—','Registriranih računa',usr?(freeUsers+' bez člana'):''),
 kpi(String(mMonth),'Partija ovaj mjesec'),
 kpi(top?(gname.get(top[0])||top[0]):'—','Najigranija igra',top?top[1]+' partija':''));
 const show=upcoming.length?upcoming.slice(0,8):sorted.slice(-8);
