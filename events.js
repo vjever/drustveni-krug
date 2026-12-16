@@ -97,8 +97,9 @@
      const msg=document.createElement('div');
      if(mine){
       msg.className='su-msg su-ok';
-      msg.append(el('span','Prijavljen/a si kao '+mine.name+'. Kod za otkazivanje: '));
-      msg.append(Object.assign(el('span',mine.token),{className:'su-code'}));
+      if(window.DKUser){msg.append(el('span','Prijavljen/a si kao '+mine.name+'.'));}
+      else{msg.append(el('span','Prijavljen/a si kao '+mine.name+'. Kod za otkazivanje: '));
+       msg.append(Object.assign(el('span',mine.token),{className:'su-code'}));}
       box.append(msg);
       const act=document.createElement('div');act.className='su-actions';
       const cancel=el('button','Otkaži prijavu');cancel.type='button';cancel.className='btn secondary';
@@ -112,7 +113,7 @@
       return;
      }
      if(cap&&left<=0){box.append(Object.assign(el('p','Sva mjesta su popunjena.'),{className:'su-msg su-err'}));
-      box.append(cancelByCode());return;}
+      if(!window.DKUser)box.append(cancelByCode());return;}
      const me=window.DKUser;
      if(me){
       const who=el('p','Prijavljen/a kao '+me.name);who.className='su-seats';box.append(who);
@@ -133,7 +134,7 @@
         render();
        }catch(e){one.disabled=false;o2.className='su-msg su-err';o2.textContent=human(e.message)}
       };
-      row.append(sz1,one);box.append(row,o2,cancelByCode());
+      row.append(sz1,one);box.append(row,o2);
       return;
      }
      const open=el('button','Prijavi se');open.type='button';open.className='btn';
