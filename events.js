@@ -4,7 +4,7 @@
  const errorBox=document.getElementById('event-error');
  function el(tag,text){const n=document.createElement(tag);n.textContent=text;return n;}
  const css=document.createElement('style');
- css.textContent='.su-box{margin-top:14px;padding-top:14px;border-top:1px solid rgba(255,255,255,.12)}.su-seats{margin:0 0 10px;font-size:.95rem;opacity:.85}.su-form{display:grid;gap:10px;margin-top:12px}.su-form label{display:grid;gap:4px;font-size:.9rem}.su-form input,.su-form textarea,.su-form select{font:inherit;padding:9px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.25);background:rgba(0,0,0,.25);color:inherit;max-width:100%}.su-hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}.su-msg{margin:10px 0 0;padding:10px 12px;border-radius:8px;overflow-wrap:anywhere}.su-ok{background:rgba(60,160,100,.2)}.su-err{background:#49232d;color:#ffd4d4}.su-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}.su-code{font-family:monospace;user-select:all}.ev-cal{margin-top:12px}.su-names{margin:0 0 10px;font-size:.9rem;opacity:.8}';
+ css.textContent='.su-box{margin-top:14px;padding-top:14px;border-top:1px solid rgba(255,255,255,.12)}.su-seats{margin:0 0 10px;font-size:.95rem;opacity:.85}.su-form{display:grid;gap:10px;margin-top:12px}.su-form label{display:grid;gap:4px;font-size:.9rem}.su-form input,.su-form textarea,.su-form select{font:inherit;padding:9px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.25);background:rgba(0,0,0,.25);color:inherit;max-width:100%}.su-hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}.su-msg{margin:10px 0 0;padding:10px 12px;border-radius:8px;overflow-wrap:anywhere}.su-ok{background:rgba(60,160,100,.2)}.su-err{background:#49232d;color:#ffd4d4}.su-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;align-items:center}.su-actions select{width:auto;margin:0}.su-actions .btn{margin:0}.su-code{font-family:monospace;user-select:all}.ev-cal{margin-top:12px}.su-names{margin:0 0 10px;font-size:.9rem;opacity:.8}';
  document.head.append(css);
  const pad=n=>String(n).padStart(2,'0');
  const icsEsc=s=>String(s||'').replace(/\\/g,'\\\\').replace(/\r?\n/g,'\\n').replace(/,/g,'\\,').replace(/;/g,'\\;');
@@ -51,6 +51,8 @@
   const human=m=>{for(const k in ERR)if(String(m).includes(k))return ERR[k];return 'Prijava nije uspjela. Pokušaj ponovno.'};
 
   root.replaceChildren();
+  const renders=[];
+  window.addEventListener('dk-auth',()=>renders.forEach(f=>f()));
   if(!data.length){root.append(el('p','Trenutačno nema javno dostupnih događaja.'));return;}
   for(const event of data){
    const card=el('article','');card.className='card event';
@@ -111,6 +113,29 @@
      }
      if(cap&&left<=0){box.append(Object.assign(el('p','Sva mjesta su popunjena.'),{className:'su-msg su-err'}));
       box.append(cancelByCode());return;}
+     const me=window.DKUser;
+     if(me){
+      const who=el('p','Prijavljen/a kao '+me.name);who.className='su-seats';box.append(who);
+      const row=document.createElement('div');row.className='su-actions';
+      const sz1=document.createElement('select');sz1.setAttribute('aria-label','Broj osoba');
+      const mx=cap?Math.min(6,left):6;
+      for(let i=1;i<=mx;i++)sz1.append(Object.assign(el('option',i===1?'1 osoba':(i<5?i+' osobe':i+' osoba')),{value:i}));
+      const one=el('button','Prijavi se');one.type='button';one.className='btn';
+      const o2=document.createElement('div');
+      one.onclick=async()=>{
+       one.disabled=true;o2.replaceChildren();
+       try{
+        const n=Number(sz1.value);
+        const token=await rpc('signup_for_event',{p_event_id:event.id,p_name:me.name,p_party_size:n,p_contact:me.email,p_note:null});
+        const s=store.get();s[event.id]={token,name:me.name,size:n};store.set(s);
+        counts[event.id]=(counts[event.id]||0)+n;
+        await loadNames();
+        render();
+       }catch(e){one.disabled=false;o2.className='su-msg su-err';o2.textContent=human(e.message)}
+      };
+      row.append(sz1,one);box.append(row,o2,cancelByCode());
+      return;
+     }
      const open=el('button','Prijavi se');open.type='button';open.className='btn';
      const form=document.createElement('form');form.className='su-form';form.hidden=true;
      const mk=(label,input)=>{const l=document.createElement('label');l.append(el('span',label),input);return l};
@@ -138,6 +163,7 @@
      box.append(open,form,out,cancelByCode());
     };
     render();
+    renders.push(render);
    }
    root.append(card);
   }
