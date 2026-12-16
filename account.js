@@ -8,6 +8,7 @@ window.dkSb=sb;
 const KEY='sb-'+new URL(U).hostname.split('.')[0]+'-auth-token';
 const mk=(t,x,c)=>{const n=document.createElement(t);if(x!=null)n.textContent=x;if(c)n.className=c;return n;};
 const isAdmin=u=>!!(u&&u.app_metadata&&u.app_metadata.role==='admin');
+const isMob=/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&/Mac/.test(navigator.platform));
 const st=document.createElement('style');
 st.textContent='.acct{position:relative;display:flex;align-items:center;flex:none;order:3}@media(max-width:650px){.acct{order:0}}.acct>.btn{margin:0;padding:8px 14px;font-size:.92rem;font-weight:600}.acct-menu{position:absolute;right:0;top:calc(100% + 8px);min-width:210px;background:#171d35;border:1px solid #343e61;border-radius:12px;padding:8px;box-shadow:0 10px 30px rgba(0,0,0,.45);z-index:60}.acct-menu .who{padding:6px 10px;color:#aab5d4;font-size:.82rem;overflow-wrap:anywhere}.acct-menu .btn{display:block;width:100%;margin:4px 0;text-align:left}dialog.acct-dlg{max-width:420px;width:calc(100% - 32px);padding:0;border:1px solid rgba(167,139,250,.4);border-radius:16px;background:#161b3a;color:#e9e5ff}.acct-dlg .in{padding:24px}.acct-tabs{display:flex;gap:8px;margin:0 0 14px}.acct-tabs .btn{margin:0;flex:1;text-align:center}.acct-msg{margin:12px 0 0;padding:10px 12px;border-radius:8px;overflow-wrap:anywhere}.acct-msg.ok{background:#183a33;color:#c8ffeb}.acct-msg.err{background:#49232d;color:#ffd4d4}.acct-link{background:none;border:0;color:#a99cff;text-decoration:underline;cursor:pointer;font:inherit;padding:0;margin-top:12px}.acct-pk{display:block;width:100%;margin:14px 0 0}';
 document.head.append(st);
@@ -27,7 +28,7 @@ if(c==='too_many_passkeys')return 'Dosegnut je najveći broj spremljenih uređaj
 if(/NotAllowed|cancel|abort|timed out/i.test(String((e&&e.name)||'')+m))return 'Prijava je otkazana.';
 return 'Biometrija nije uspjela: '+m;}
 function toAdmin(){try{const v=localStorage.getItem(KEY);if(v)sessionStorage.setItem(KEY,v);}catch{}location.href='admin.html';}
-const hasPk=!!(window.PublicKeyCredential&&sb.auth&&typeof sb.auth.signInWithPasskey==='function');
+const hasPk=!!(isMob&&window.PublicKeyCredential&&sb.auth&&typeof sb.auth.signInWithPasskey==='function');
 let dlg,form,title,tl,tr,nameL,nameF,emailF,passF,submit,forgot,pk,msg,mode='login';
 const say=(t,type)=>{msg.className=t?'acct-msg '+type:'';msg.textContent=t||'';};
 function setMode(m){mode=m;const reg=m==='register';title.textContent=reg?'Registracija':'Prijava';nameL.hidden=!reg;nameF.required=reg;passF.autocomplete=reg?'new-password':'current-password';if(reg)passF.setAttribute('minlength','8');else passF.removeAttribute('minlength');submit.textContent=reg?'Registriraj se':'Prijavi se';forgot.hidden=reg;pk.hidden=reg||!hasPk;tl.className='btn'+(reg?' secondary':'');tr.className='btn'+(reg?'':' secondary');say('');}
@@ -95,7 +96,7 @@ const b=mk('button','👤 '+u.first+(u.isAdmin?' · admin':''),'btn secondary');
 const menu=mk('div',null,'acct-menu');menu.hidden=true;
 menu.append(mk('div',u.email,'who'));
 if(u.isAdmin){const a=mk('button','Admin sučelje','btn');a.type='button';a.onclick=toAdmin;menu.append(a);}
-if(window.PublicKeyCredential&&sb.auth&&typeof sb.auth.registerPasskey==='function'){
+if(isMob&&window.PublicKeyCredential&&sb.auth&&typeof sb.auth.registerPasskey==='function'){
 const p=mk('button','🔐 Uključi biometriju','btn secondary');p.type='button';
 p.onclick=async()=>{p.disabled=true;
 try{const {error}=await sb.auth.registerPasskey();p.textContent=error?pkErr(error):'✓ Biometrija uključena';}
