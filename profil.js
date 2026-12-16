@@ -5,6 +5,22 @@ const el=(t,x,c)=>{const n=document.createElement(t);if(x!=null)n.textContent=x;
 const sv=(t,a,x)=>{const n=document.createElementNS(NS,t);for(const k in a)n.setAttribute(k,a[k]);if(x!=null)n.textContent=x;return n;};
 const INK='#e9e5ff',MUTE='#aab5d4',GRID='rgba(255,255,255,.14)',ACC='#a78bfa',WIN='#34d399',OTH='#fb923c',OTHW='#fde047';
 const pct=x=>Math.round(x)+' %';
+const fmtN=v=>v.toLocaleString('hr-HR',{maximumFractionDigits:2});
+const DIFFW={'Lagano':0.8,'Srednje':1,'Zahtjevno':1.25};
+function matchXp(e){
+ const h=Math.min(8,Math.max(0.5,(e.dur||120)/60)),ft=Math.sqrt(h/2),fd=DIFFW[e.diff]||1;
+ let r;
+ if(e.comp)r=(e.n>1&&e.rank)?0.2+0.8*(e.n-e.rank)/(e.n-1):(e.win?1:0.2);
+ else r=e.win?0.75:0.2+0.55*Math.min(1,Math.max(0,(e.prog||0)/100));
+ return 1.2*ft*fd*r;
+}
+let diffMap=null;
+async function loadDiff(){
+ if(diffMap)return diffMap;
+ diffMap=new Map();
+ try{const r=await fetch('games.json',{cache:'no-store'});const j=await r.json();j.forEach(g=>diffMap.set(g.name,g.difficulty));}catch(e){}
+ return diffMap;
+}
 const TIERS=[
  {name:'Filthy Peasant',min:0,icon:'\u{1F9D1}\u200D\u{1F33E}',color:'#8d6e63'},
  {name:'Serf',min:20,icon:'\u26CF\uFE0F',color:'#a1887f'},
@@ -20,8 +36,8 @@ const TIERS=[
  {name:'King',min:500,icon:'\u{1F451}',color:'#fbc02d'}
 ];
 function expCard(entries){
- const wins=entries.filter(e=>e.win).length,seconds=entries.filter(e=>e.comp&&e.rank===2).length,played=entries.length;
- const xp=wins+seconds*0.5+played*0.2,fmt=v=>v.toLocaleString('hr-HR',{maximumFractionDigits:1});
+ const wins=entries.filter(e=>e.win).length,played=entries.length;
+ const xp=entries.reduce((s,e)=>s+e.xp,0),fmt=v=>v.toLocaleString('hr-HR',{maximumFractionDigits:1});
  let idx=0;TIERS.forEach((t,i)=>{if(xp>=t.min)idx=i;});
  const t=TIERS[idx],next=TIERS[idx+1];
  const box=el('section',null,'stats-box');
@@ -38,7 +54,8 @@ function expCard(entries){
  fill.style.cssText='height:100%;width:'+p.toFixed(1)+'%;background:'+t.color;
  bar.append(fill);box.append(bar);
  box.append(el('p',next?fmt(next.min-xp)+' XP do razine '+next.name+' ('+fmt(next.min)+' XP)':'Najviša razina dosegnuta. Živio kralj!','muted'));
- box.append(el('p','Pobjede: '+wins+' × 1 = '+fmt(wins)+' · Druga mjesta: '+seconds+' × 0,5 = '+fmt(seconds*0.5)+' · Odigrane partije: '+played+' × 0,2 = '+fmt(played*0.2)));
+ box.append(el('p','Pobjede: '+wins+' · Odigrane partije: '+played+' · Prosjek: '+fmt(played?xp/played:0)+' XP po partiji'));
+ box.append(el('p','XP partije = 1,2 × √(trajanje u satima ÷ 2) × težina igre (0,8 / 1 / 1,25) × rezultat. Rezultat: natjecateljska partija 0,2 do 1,0 prema mjestu; kooperativna pobjeda 0,75, a poraz 0,2 do 0,75 prema napretku. Partije bez upisanog trajanja računaju se kao 2 sata.','muted'));
  const track=el('div');track.style.cssText='display:flex;flex-wrap:wrap;gap:8px;margin-top:12px';
  TIERS.forEach((x,i)=>{const c=el('div',x.icon+' '+x.name+' · '+x.min);c.style.cssText='padding:6px 10px;border-radius:999px;font-size:.82rem;border:1px solid '+(i<=idx?x.color:'rgba(255,255,255,.18)')+';opacity:'+(i<=idx?1:.5)+(i===idx?';background:'+x.color+'33;font-weight:700':'');c.title=x.min+' XP';track.append(c);});
  box.append(track);
@@ -49,7 +66,10 @@ async function byIds(sb,table,col,ids,sel,orders){const out=[];for(let i=0;i<ids
 async function entriesFor(sb,mid,games){
  const res=await page(()=>sb.from('match_results').select('match_id,member_id,rank,score').eq('member_id',mid).order('match_id'));
  const myRes=new Map(res.map(r=>[r.match_id,r]));
- const matches=await byIds(sb,'matches','id',[...myRes.keys()],'id,game_id,played_on,mode,outcome',['id']);
+ const dm=await loadDiff();
+ let matches;
+ try{matches=await byIds(sb,'matches','id',[...myRes.keys()],'id,game_id,played_on,mode,outcome,duration_min,progress',['id']);}
+ catch(e){matches=await byIds(sb,'matches','id',[...myRes.keys()],'id,game_id,played_on,mode,outcome',['id']);}
  const compIds=matches.filter(m=>m.mode==='competitive').map(m=>m.id);
  const others=await byIds(sb,'match_results','match_id',compIds,'match_id,member_id',['match_id','member_id']);
  const gm=new Map(games.map(g=>[g.id,g])),size=new Map();
@@ -58,7 +78,9 @@ async function entriesFor(sb,mid,games){
   const r=myRes.get(m.id),g=gm.get(m.game_id),comp=m.mode==='competitive',n=size.get(m.id)||0;
   const win=comp?r.rank===1:m.outcome==='win';
   const score=comp?(n>1&&r.rank?(n-r.rank)/(n-1)*100:(win?100:0)):(win?100:0);
-  return {date:m.played_on,game:g?g.name:'Nepoznata igra',cat:(g&&g.category)||'Ostalo',comp,rank:r.rank,n,win,score};
+  const e={date:m.played_on,game:g?g.name:'Nepoznata igra',cat:(g&&g.category)||'Ostalo',comp,rank:r.rank,n,win,score,dur:m.duration_min||null,prog:m.progress==null?null:Number(m.progress),diff:g?dm.get(g.name):undefined};
+  e.xp=matchXp(e);
+  return e;
  }).sort((a,b)=>b.date.localeCompare(a.date));
 }
 function catStats(entries,catNames){
@@ -207,7 +229,7 @@ async function load(){
   };
   draw(null,null);
   const box4=el('section',null,'stats-box');
-  box4.append(el('h2','Posljednje partije'),window.DK.table(['Datum','Igra','Ishod'],entries.slice(0,10).map(e=>[window.DK.date(e.date),e.game,e.comp?(e.rank?e.rank+'. mjesto od '+e.n:'—'):(e.win?'Zajednička pobjeda':'Zajednički poraz')])));
+  box4.append(el('h2','Posljednje partije'),window.DK.table(['Datum','Igra','Ishod','XP'],entries.slice(0,10).map(e=>[window.DK.date(e.date),e.game,e.comp?(e.rank?e.rank+'. mjesto od '+e.n:'—'):(e.win?'Zajednička pobjeda':'Zajednički poraz'),fmtN(e.xp)])));
   root.append(box4);
  }catch(e){
   if(my!==run)return;
