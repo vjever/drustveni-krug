@@ -3,7 +3,7 @@
 const root=document.getElementById('profil'),NS='http://www.w3.org/2000/svg';
 const el=(t,x,c)=>{const n=document.createElement(t);if(x!=null)n.textContent=x;if(c)n.className=c;return n;};
 const sv=(t,a,x)=>{const n=document.createElementNS(NS,t);for(const k in a)n.setAttribute(k,a[k]);if(x!=null)n.textContent=x;return n;};
-const INK='#e9e5ff',MUTE='#aab5d4',GRID='rgba(255,255,255,.14)',ACC='#a78bfa',WIN='#34d399',OTH='#fb923c';
+const INK='#e9e5ff',MUTE='#aab5d4',GRID='rgba(255,255,255,.14)',ACC='#a78bfa',WIN='#34d399',OTH='#fb923c',OTHW='#fde047';
 const pct=x=>Math.round(x)+' %';
 async function page(build){const out=[];for(let o=0;;o+=500){const {data,error}=await build().range(o,o+499);if(error)throw error;out.push(...data);if(data.length<500)return out;}}
 async function byIds(sb,table,col,ids,sel,orders){const out=[];for(let i=0;i<ids.length;i+=50){const part=ids.slice(i,i+50);out.push(...await page(()=>orders.reduce((q,c)=>q.order(c),sb.from(table).select(sel).in(col,part))));}return out;}
@@ -25,31 +25,37 @@ async function entriesFor(sb,mid,games){
 function catStats(entries,catNames){
  return catNames.map(name=>{const es=entries.filter(e=>e.cat===name);return {name,n:es.length,wins:es.filter(e=>e.win).length,score:es.length?es.reduce((s,e)=>s+e.score,0)/es.length:0};});
 }
-function monthSeries(entries){
- const now=new Date(),dates=entries.map(e=>e.date).sort();
+function monthSeries(entries,other){
+ const now=new Date(),dates=entries.concat(other||[]).map(e=>e.date).sort();
  let start=new Date(now.getFullYear(),now.getMonth()-11,1);
  if(dates.length){const f=new Date(dates[0]+'T12:00:00');if(f>start)start=new Date(f.getFullYear(),f.getMonth(),1);}
  const out=[];
- for(let d=new Date(start);d<=now;d=new Date(d.getFullYear(),d.getMonth()+1,1)){const mm=String(d.getMonth()+1).padStart(2,'0');out.push({k:d.getFullYear()+'-'+mm,label:mm+'/'+String(d.getFullYear()).slice(2),n:0,w:0});}
+ for(let d=new Date(start);d<=now;d=new Date(d.getFullYear(),d.getMonth()+1,1)){const mm=String(d.getMonth()+1).padStart(2,'0');out.push({k:d.getFullYear()+'-'+mm,label:mm+'/'+String(d.getFullYear()).slice(2),n:0,w:0,n2:0,w2:0});}
  for(const e of entries){const s=out.find(x=>x.k===e.date.slice(0,7));if(s){s.n++;if(e.win)s.w++;}}
+ for(const e of (other||[])){const s=out.find(x=>x.k===e.date.slice(0,7));if(s){s.n2++;if(e.win)s.w2++;}}
  return out;
 }
-function bars(data){
- const W=640,H=280,L=34,R=10,T=34,B=36,iw=W-L-R,ih=H-T-B;
+function bars(data,cmpName){
+ const W=640,H=300,L=34,R=10,T=cmpName?56:34,B=36,iw=W-L-R,ih=H-T-B;
  const svg=sv('svg',{viewBox:'0 0 '+W+' '+H,width:'100%',role:'img','aria-label':'Graf partija i pobjeda po mjesecima'});
- const max=Math.max(1,...data.map(d=>d.n)),step=max<=5?1:Math.ceil(max/5),top=Math.ceil(max/step)*step;
+ const series=cmpName
+  ?[['n',ACC,'Ja: partije'],['w',WIN,'Ja: pobjede'],['n2',OTH,cmpName+': partije'],['w2',OTHW,cmpName+': pobjede']]
+  :[['n',ACC,'Partije'],['w',WIN,'Pobjede']];
+ const k=series.length;
+ const max=Math.max(1,...data.map(d=>Math.max(d.n,cmpName?d.n2:0))),step=max<=5?1:Math.ceil(max/5),top=Math.ceil(max/step)*step;
  for(let v=0;v<=top;v+=step){const y=T+ih-v/top*ih;svg.append(sv('line',{x1:L,x2:W-R,y1:y,y2:y,stroke:GRID}),sv('text',{x:L-6,y:y+4,'text-anchor':'end','font-size':11,fill:MUTE},v));}
- const gw=iw/data.length,bw=Math.min(22,gw/2-3);
+ const gw=iw/data.length,bw=Math.min(22,(gw-6)/k);
  data.forEach((d,i)=>{
   const cx=L+gw*i+gw/2;
-  [[d.n,ACC,-bw-1,'Partije'],[d.w,WIN,1,'Pobjede']].forEach(([v,c,dx,nm])=>{
-   const h=v/top*ih,r=sv('rect',{x:cx+dx,y:T+ih-h,width:bw,height:h,fill:c,rx:2});
+  series.forEach(([key,c,nm],j)=>{
+   const v=d[key],h=v/top*ih,x=cx-k*bw/2+j*bw;
+   const r=sv('rect',{x:x,y:T+ih-h,width:bw-1,height:h,fill:c,rx:2});
    r.append(sv('title',{},d.label+' · '+nm+': '+v));svg.append(r);
-   if(v>0)svg.append(sv('text',{x:cx+dx+bw/2,y:T+ih-h-4,'text-anchor':'middle','font-size':10,fill:INK},v));
+   if(v>0)svg.append(sv('text',{x:x+(bw-1)/2,y:T+ih-h-3,'text-anchor':'middle','font-size':k>2?8:10,fill:INK},v));
   });
   svg.append(sv('text',{x:cx,y:H-B+16,'text-anchor':'middle','font-size':11,fill:MUTE},d.label));
  });
- svg.append(sv('rect',{x:L,y:8,width:12,height:12,fill:ACC,rx:2}),sv('text',{x:L+18,y:18,'font-size':12,fill:INK},'Partije'),sv('rect',{x:L+90,y:8,width:12,height:12,fill:WIN,rx:2}),sv('text',{x:L+108,y:18,'font-size':12,fill:INK},'Pobjede'));
+ series.forEach(([key,c,nm],i)=>{const x=L+(i%2)*210,y=8+Math.floor(i/2)*18;svg.append(sv('rect',{x:x,y:y,width:12,height:12,fill:c,rx:2}),sv('text',{x:x+18,y:y+10,'font-size':12,fill:INK},nm));});
  return svg;
 }
 function radar(cats,cmp,cmpName){
@@ -106,23 +112,29 @@ async function load(){
   const comp=entries.filter(e=>e.comp),coop=entries.filter(e=>!e.comp);
   box1.append(el('p','Odigrano partija: '+total+' · Pobjeda: '+wins+' · Postotak pobjeda: '+pct(wins/total*100)),el('p','Natjecateljske: '+comp.length+' (pobjeda '+comp.filter(e=>e.win).length+') · Kooperativne: '+coop.length+' (pobjeda '+coop.filter(e=>e.win).length+')','muted'));
   root.append(box1);
-  const box2=el('section',null,'stats-box');
-  box2.append(el('h2','Partije i pobjede po mjesecima'),el('p','Pobjeda je 1. mjesto u natjecateljskoj partiji ili zajednička pobjeda u kooperativnoj.','muted'),bars(monthSeries(entries)));
-  root.append(box2);
   const catNames=[...new Set(games.map(g=>g.category).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'hr'));
   const cats=catStats(entries,catNames);
-  const box3=el('section',null,'stats-box');
-  box3.append(el('h2','Uspješnost po kategorijama igara'),el('p','Uspješnost jedne partije: pobjeda je 100 %, zadnje mjesto 0 %, a ostala mjesta su razmjerno između. U kooperativnim partijama pobjeda je 100 %, a poraz 0 %. Kategorija prikazuje prosjek partija; broj u zagradi je broj odigranih partija.','muted'));
+  const boxC=el('section',null,'stats-box');
+  boxC.append(el('h2','Usporedba s drugim članom'),el('p','Odaberi člana i oba grafa ispod prikazat će tebe i njega zajedno.','muted'));
   const sel=document.createElement('select');
   sel.setAttribute('aria-label','Usporedi se s članom');
   sel.append(new Option('— bez usporedbe —',''));
   members.filter(m=>String(m.id)!==String(mid)).forEach(m=>sel.append(new Option(m.name,String(m.id))));
-  const lab=el('label','Usporedi se s članom: ');lab.style.cssText='display:block;margin:10px 0';lab.append(sel);
-  const note=el('p',null,'muted'),holder=el('div');
-  const draw=(otherName,otherCats)=>{
-   holder.replaceChildren();
-   if(cats.length>=3)holder.append(radar(cats,otherCats,otherName));
-   holder.append(otherCats
+  const lab=el('label','Član: ');lab.style.cssText='display:block;margin:10px 0';lab.append(sel);
+  const note=el('p',null,'muted');
+  boxC.append(lab,note);root.append(boxC);
+  const box2=el('section',null,'stats-box'),h2=el('div');
+  box2.append(el('h2','Partije i pobjede po mjesecima'),el('p','Pobjeda je 1. mjesto u natjecateljskoj partiji ili zajednička pobjeda u kooperativnoj.','muted'),h2);
+  root.append(box2);
+  const box3=el('section',null,'stats-box'),h3=el('div');
+  box3.append(el('h2','Uspješnost po kategorijama igara'),el('p','Uspješnost jedne partije: pobjeda je 100 %, zadnje mjesto 0 %, a ostala mjesta su razmjerno između. U kooperativnim partijama pobjeda je 100 %, a poraz 0 %. Kategorija prikazuje prosjek partija; broj u zagradi je broj odigranih partija.','muted'),h3);
+  root.append(box3);
+  const draw=(otherName,otherEntries)=>{
+   h2.replaceChildren(bars(monthSeries(entries,otherEntries),otherName));
+   const otherCats=otherEntries?catStats(otherEntries,catNames):null;
+   h3.replaceChildren();
+   if(cats.length>=3)h3.append(radar(cats,otherCats,otherName));
+   h3.append(otherCats
     ?window.DK.table(['Kategorija','Ja: partije','Ja: uspješnost',otherName+': partije',otherName+': uspješnost'],cats.map((c,i)=>[c.name,c.n,c.n?pct(c.score):'—',otherCats[i].n,otherCats[i].n?pct(otherCats[i].score):'—']))
     :window.DK.table(['Kategorija','Partije','Pobjede','Uspješnost'],cats.map(c=>[c.name,c.n,c.wins,c.n?pct(c.score):'—'])));
   };
@@ -137,13 +149,11 @@ async function load(){
     if(!oe){oe=await entriesFor(sb,other.id,games);cache.set(v,oe);}
     if(my!==run)return;
     if(!oe.length)note.textContent='Taj član nema upisanih partija.';
-    draw(other.name,catStats(oe,catNames));
+    draw(other.name,oe);
    }catch(e){note.textContent='Usporedba nije uspjela: '+(e.message||e);}
    finally{sel.disabled=false;}
   };
   draw(null,null);
-  box3.append(lab,note,holder);
-  root.append(box3);
   const box4=el('section',null,'stats-box');
   box4.append(el('h2','Posljednje partije'),window.DK.table(['Datum','Igra','Ishod'],entries.slice(0,10).map(e=>[window.DK.date(e.date),e.game,e.comp?(e.rank?e.rank+'. mjesto od '+e.n:'—'):(e.win?'Zajednička pobjeda':'Zajednički poraz')])));
   root.append(box4);
