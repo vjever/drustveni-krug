@@ -74,8 +74,10 @@
    if(Object.keys(add).length)await saveCloud({...cloud,...add});
   };
   const dropCloud=async id=>{if(!cloud[id])return;const c={...cloud};delete c[id];await saveCloud(c);};
+  const shortName=full=>{const p=String(full||'').trim().split(/\s+/);return p[0]+(p[1]?' '+p[1][0].toUpperCase()+'.':'');};
   const ERR={EVENT_FULL:'Nema dovoljno slobodnih mjesta za traženi broj osoba.',EVENT_PAST:'Događaj je već prošao.',ALREADY_SIGNED:'S ovim kontaktom već postoji prijava za ovaj događaj.',EVENT_NOT_FOUND:'Događaj nije pronađen.'};
   const human=m=>{for(const k in ERR)if(String(m).includes(k))return ERR[k];return 'Prijava nije uspjela. Pokušaj ponovno.'};
+  const otherDevice='Prijava je napravljena na drugom uređaju pa je ovdje još ne mogu otkazati. Otvori stranicu Događaji prijavljen/a na tom uređaju jednom (osvježi stranicu) i prijava će se povezati s tvojim računom. Nakon toga je možeš otkazati s bilo kojeg uređaja.';
 
   root.replaceChildren();
   const renders=[];
@@ -140,9 +142,14 @@
       act.append(cancel);box.append(act);
       return;
      }
+     const me=window.DKUser;
+     if(me&&nl&&nl.some(n=>String(n.short_name).toLowerCase()===shortName(me.name).toLowerCase())){
+      const who=el('p','Već si prijavljen/a na ovaj događaj ('+shortName(me.name)+').');who.className='su-seats';box.append(who);
+      box.append(Object.assign(el('div',otherDevice),{className:'su-msg su-ok'}));
+      return;
+     }
      if(cap&&left<=0){box.append(Object.assign(el('p','Sva mjesta su popunjena.'),{className:'su-msg su-err'}));
       if(!window.DKUser)box.append(cancelByCode());return;}
-     const me=window.DKUser;
      if(me){
       const who=el('p','Prijavljen/a kao '+me.name);who.className='su-seats';box.append(who);
       const row=document.createElement('div');row.className='su-actions';
@@ -164,7 +171,7 @@
        }catch(e){
         if(String(e.message).includes('ALREADY_SIGNED')){
          row.remove();who.textContent='Već si prijavljen/a na ovaj događaj.';
-         o2.className='su-msg su-ok';o2.textContent='Tvoja prijava postoji, ali je napravljena na drugom uređaju. Otvori ovu stranicu prijavljen/a na tom uređaju jednom i prijava će se povezati s tvojim računom. Nakon toga je možeš otkazati s bilo kojeg uređaja.';
+         o2.className='su-msg su-ok';o2.textContent=otherDevice;
          return;
         }
         one.disabled=false;o2.className='su-msg su-err';o2.textContent=human(e.message)
