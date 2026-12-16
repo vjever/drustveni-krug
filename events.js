@@ -132,7 +132,14 @@
         counts[event.id]=(counts[event.id]||0)+n;
         await loadNames();
         render();
-       }catch(e){one.disabled=false;o2.className='su-msg su-err';o2.textContent=human(e.message)}
+       }catch(e){
+        if(String(e.message).includes('ALREADY_SIGNED')){
+         row.remove();who.textContent='Već si prijavljen/a na ovaj događaj.';
+         o2.className='su-msg su-ok';o2.textContent='Tvoja prijava je već zabilježena (vjerojatno s drugog uređaja ili preglednika). Otkazati je možeš samo na uređaju s kojeg si se prijavio/la.';
+         return;
+        }
+        one.disabled=false;o2.className='su-msg su-err';o2.textContent=human(e.message)
+       }
       };
       row.append(sz1,one);box.append(row,o2);
       return;
