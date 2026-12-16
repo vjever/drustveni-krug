@@ -5,6 +5,45 @@ const el=(t,x,c)=>{const n=document.createElement(t);if(x!=null)n.textContent=x;
 const sv=(t,a,x)=>{const n=document.createElementNS(NS,t);for(const k in a)n.setAttribute(k,a[k]);if(x!=null)n.textContent=x;return n;};
 const INK='#e9e5ff',MUTE='#aab5d4',GRID='rgba(255,255,255,.14)',ACC='#a78bfa',WIN='#34d399',OTH='#fb923c',OTHW='#fde047';
 const pct=x=>Math.round(x)+' %';
+const TIERS=[
+ {name:'Filthy Peasant',min:0,icon:'\u{1F9D1}\u200D\u{1F33E}',color:'#8d6e63'},
+ {name:'Serf',min:20,icon:'\u26CF\uFE0F',color:'#a1887f'},
+ {name:'Yeoman',min:40,icon:'\u{1F3F9}',color:'#7cb342'},
+ {name:'Squire',min:65,icon:'\u{1F5E1}\uFE0F',color:'#26a69a'},
+ {name:'Man-at-Arms',min:95,icon:'\u{1F6E1}\uFE0F',color:'#42a5f5'},
+ {name:'Feudal Lord',min:130,icon:'\u{1F3F0}',color:'#5c6bc0'},
+ {name:'Knight',min:170,icon:'\u2694\uFE0F',color:'#7e57c2'},
+ {name:'Baron',min:215,icon:'\u{1F40E}',color:'#ab47bc'},
+ {name:'Count',min:265,icon:'\u{1F985}',color:'#ec407a'},
+ {name:'Duke',min:325,icon:'\u269C\uFE0F',color:'#ef5350'},
+ {name:'Prince',min:400,icon:'\u{1F934}',color:'#ff9800'},
+ {name:'King',min:500,icon:'\u{1F451}',color:'#fbc02d'}
+];
+function expCard(entries){
+ const wins=entries.filter(e=>e.win).length,seconds=entries.filter(e=>e.comp&&e.rank===2).length,played=entries.length;
+ const xp=wins+seconds*0.5+played*0.2,fmt=v=>v.toLocaleString('hr-HR',{maximumFractionDigits:1});
+ let idx=0;TIERS.forEach((t,i)=>{if(xp>=t.min)idx=i;});
+ const t=TIERS[idx],next=TIERS[idx+1];
+ const box=el('section',null,'stats-box');
+ box.append(el('h2','Experience'));
+ const head=el('div');head.style.cssText='display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin:8px 0 14px';
+ const av=el('div',t.icon);av.style.cssText='width:76px;height:76px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:40px;background:rgba(0,0,0,.3);border:3px solid '+t.color+';box-shadow:0 0 14px '+t.color+'66';
+ av.setAttribute('role','img');av.setAttribute('aria-label','Avatar: '+t.name);
+ const info=el('div');
+ const nm=el('div',t.name);nm.style.cssText='font-size:1.4rem;font-weight:700;color:'+t.color;
+ info.append(nm,el('p','Razina '+(idx+1)+' od '+TIERS.length+' · '+fmt(xp)+' XP','muted'));
+ head.append(av,info);box.append(head);
+ const bar=el('div');bar.style.cssText='height:12px;border-radius:999px;background:rgba(255,255,255,.12);overflow:hidden';
+ const fill=el('div'),p=next?Math.min(100,(xp-t.min)/(next.min-t.min)*100):100;
+ fill.style.cssText='height:100%;width:'+p.toFixed(1)+'%;background:'+t.color;
+ bar.append(fill);box.append(bar);
+ box.append(el('p',next?fmt(next.min-xp)+' XP do razine '+next.name+' ('+fmt(next.min)+' XP)':'Dostigao/la si najvišu razinu. Živio kralj!','muted'));
+ box.append(el('p','Pobjede: '+wins+' × 1 = '+fmt(wins)+' · Druga mjesta: '+seconds+' × 0,5 = '+fmt(seconds*0.5)+' · Odigrane partije: '+played+' × 0,2 = '+fmt(played*0.2)));
+ const track=el('div');track.style.cssText='display:flex;flex-wrap:wrap;gap:8px;margin-top:12px';
+ TIERS.forEach((x,i)=>{const c=el('div',x.icon+' '+x.name+' · '+x.min);c.style.cssText='padding:6px 10px;border-radius:999px;font-size:.82rem;border:1px solid '+(i<=idx?x.color:'rgba(255,255,255,.18)')+';opacity:'+(i<=idx?1:.5)+(i===idx?';background:'+x.color+'33;font-weight:700':'');c.title=x.min+' XP';track.append(c);});
+ box.append(track);
+ return box;
+}
 async function page(build){const out=[];for(let o=0;;o+=500){const {data,error}=await build().range(o,o+499);if(error)throw error;out.push(...data);if(data.length<500)return out;}}
 async function byIds(sb,table,col,ids,sel,orders){const out=[];for(let i=0;i<ids.length;i+=50){const part=ids.slice(i,i+50);out.push(...await page(()=>orders.reduce((q,c)=>q.order(c),sb.from(table).select(sel).in(col,part))));}return out;}
 async function entriesFor(sb,mid,games){
@@ -108,10 +147,11 @@ async function load(){
   const total=entries.length,wins=entries.filter(e=>e.win).length;
   const box1=el('section',null,'stats-box');
   box1.append(el('h2',mem.data.name));
-  if(!total){box1.append(el('p','Za tebe još nema upisanih partija.'));root.append(box1);return;}
+  if(!total){box1.append(el('p','Za tebe još nema upisanih partija.'));root.append(box1);root.append(expCard(entries));return;}
   const comp=entries.filter(e=>e.comp),coop=entries.filter(e=>!e.comp);
   box1.append(el('p','Odigrano partija: '+total+' · Pobjeda: '+wins+' · Postotak pobjeda: '+pct(wins/total*100)),el('p','Natjecateljske: '+comp.length+' (pobjeda '+comp.filter(e=>e.win).length+') · Kooperativne: '+coop.length+' (pobjeda '+coop.filter(e=>e.win).length+')','muted'));
   root.append(box1);
+  root.append(expCard(entries));
   const catNames=[...new Set(games.map(g=>g.category).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'hr'));
   const cats=catStats(entries,catNames);
   const boxC=el('section',null,'stats-box');
