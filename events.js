@@ -42,11 +42,21 @@
    return j;
   };
   let counts={};
-  try{(await rpc('event_signup_counts')).forEach(c=>{counts[c.event_id]=Number(c.taken)||0})}catch(e){console.warn('Brojači prijava nedostupni:',e)}
+  const loadCounts=async()=>{try{const n={};(await rpc('event_signup_counts')).forEach(c=>{n[c.event_id]=Number(c.taken)||0});counts=n}catch(e){console.warn('Brojači prijava nedostupni:',e)}};
+  await loadCounts();
   let names={};
   const loadNames=async()=>{try{const n={};(await rpc('event_signup_names')).forEach(r=>{(n[r.event_id]=n[r.event_id]||[]).push(r)});names=n}catch(e){console.warn('Imena prijavljenih nedostupna:',e)}};
   await loadNames();
   const store={get(){try{return JSON.parse(localStorage.getItem('dk_signups')||'{}')}catch{return {}}},set(v){try{localStorage.setItem('dk_signups',JSON.stringify(v))}catch{}}};
+  let mySign=null;
+  const loadMine=async()=>{
+   try{
+    const s=window.dkSb;if(!s||!window.DKUser){mySign=null;return;}
+    const {data:rows,error}=await s.rpc('my_event_signups');
+    if(error)throw error;
+    mySign=new Map((rows||[]).map(r=>[String(r.event_id),Number(r.party_size)||1]));
+   }catch(e){mySign=null;}
+  };
   let cloud={};
   const loadCloud=async()=>{
    try{
@@ -64,6 +74,7 @@
    catch(e){console.warn('Sinkronizacija prijava nije uspjela:',e);}
   };
   const syncUp=async()=>{
+   if(mySign)return;
    const me=window.DKUser;if(!me)return;
    const loc=store.get(),add={},pre=String(me.email||'').split('@')[0].toLowerCase();
    for(const k in loc){
@@ -81,9 +92,10 @@
 
   root.replaceChildren();
   const renders=[];
-  window.addEventListener('dk-auth',async()=>{await loadCloud();await syncUp();renders.forEach(f=>f());});
+  const refresh=async()=>{await loadCloud();await loadMine();await syncUp();};
+  window.addEventListener('dk-auth',async()=>{await refresh();renders.forEach(f=>f());});
   if(!data.length){root.append(el('p','Trenutačno nema javno dostupnih događaja.'));return;}
-  await loadCloud();await syncUp();
+  await refresh();
   for(const event of data){
    const card=el('article','');card.className='card event';
    const stamp=el('time','');stamp.className='date';
@@ -110,7 +122,7 @@
      const o=document.createElement('div');
      b.onclick=async()=>{
       try{const ok=await rpc('cancel_signup',{p_token:inp.value.trim()});
-       if(ok){const s=store.get();delete s[event.id];store.set(s);try{counts=Object.fromEntries((await rpc('event_signup_counts')).map(c=>[c.event_id,Number(c.taken)||0]))}catch{}await loadNames();render();}
+       if(ok){const s=store.get();delete s[event.id];store.set(s);await loadCounts();await loadNames();render();}
        else{o.className='su-msg su-err';o.textContent='Kod nije pronađen.'}}
       catch{o.className='su-msg su-err';o.textContent='Otkazivanje nije uspjelo.'}
      };
@@ -123,30 +135,58 @@
      const seats=el('p',cap?('Slobodno mjesta: '+left+' / '+cap):('Prijavljeno osoba: '+taken));seats.className='su-seats';box.append(seats);
      const nl=names[event.id];
      if(nl&&nl.length){const np=el('p',nl.map(n=>n.short_name+(Number(n.party_size)>1?' (+'+(Number(n.party_size)-1)+')':'')).join(', '));np.className='su-names';box.append(np);}
-     const mine=store.get()[event.id]||(window.DKUser&&cloud[event.id])||null;
-     const msg=document.createElement('div');
-     if(mine){
-      msg.className='su-msg su-ok';
-      if(window.DKUser){msg.append(el('span','Prijavljen/a si kao '+mine.name+'.'));}
-      else{msg.append(el('span','Prijavljen/a si kao '+mine.name+'. Kod za otkazivanje: '));
-       msg.append(Object.assign(el('span',mine.token),{className:'su-code'}));}
-      box.append(msg);
-      const act=document.createElement('div');act.className='su-actions';
-      const cancel=el('button','Otkaži prijavu');cancel.type='button';cancel.className='btn secondary';
-      cancel.onclick=async()=>{
-       if(!confirm('Otkazati prijavu?'))return;
-       cancel.disabled=true;
-       try{await rpc('cancel_signup',{p_token:mine.token});const s=store.get();delete s[event.id];store.set(s);counts[event.id]=Math.max((counts[event.id]||0)-mine.size,0);await dropCloud(event.id);await loadNames();render();}
-       catch(e){cancel.disabled=false;msg.append(el('p','Otkazivanje nije uspjelo.'))}
-      };
-      act.append(cancel);box.append(act);
-      return;
-     }
      const me=window.DKUser;
-     if(me&&nl&&nl.some(n=>String(n.short_name).toLowerCase()===shortName(me.name).toLowerCase())){
-      const who=el('p','Već si prijavljen/a na ovaj događaj ('+shortName(me.name)+').');who.className='su-seats';box.append(who);
-      box.append(Object.assign(el('div',otherDevice),{className:'su-msg su-ok'}));
-      return;
+     const server=!!(me&&mySign);
+     if(server){
+      if(mySign.has(String(event.id))){
+       const m1=el('div','Prijavljen/a si kao '+me.name+'.');m1.className='su-msg su-ok';box.append(m1);
+       const act=document.createElement('div');act.className='su-actions';
+       const cancel=el('button','Otkaži prijavu');cancel.type='button';cancel.className='btn secondary';
+       cancel.onclick=async()=>{
+        if(!confirm('Otkazati prijavu?'))return;
+        cancel.disabled=true;
+        try{
+         const {data:ok,error}=await window.dkSb.rpc('cancel_my_signup',{p_event_id:String(event.id)});
+         if(error)throw error;
+         if(!ok)throw new Error('Prijava nije pronađena.');
+         mySign.delete(String(event.id));
+         const s=store.get();delete s[event.id];store.set(s);
+         await dropCloud(event.id);await loadCounts();await loadNames();render();
+        }catch(e){cancel.disabled=false;m1.append(el('p','Otkazivanje nije uspjelo. Pokušaj ponovno.'));}
+       };
+       act.append(cancel);box.append(act);
+       return;
+      }
+      const s0=store.get();if(s0[event.id]){delete s0[event.id];store.set(s0);}
+      if(nl&&nl.some(n=>String(n.short_name).toLowerCase()===shortName(me.name).toLowerCase())){
+       box.append(Object.assign(el('div','Tvoje je ime već na popisu prijavljenih, ali je prijava upisana s drugim kontaktom pa je ne mogu otkazati ovdje. Javi se administratoru.'),{className:'su-msg su-ok'}));
+       return;
+      }
+     }else{
+      const mine=store.get()[event.id]||(window.DKUser&&cloud[event.id])||null;
+      const msg=document.createElement('div');
+      if(mine){
+       msg.className='su-msg su-ok';
+       if(window.DKUser){msg.append(el('span','Prijavljen/a si kao '+mine.name+'.'));}
+       else{msg.append(el('span','Prijavljen/a si kao '+mine.name+'. Kod za otkazivanje: '));
+        msg.append(Object.assign(el('span',mine.token),{className:'su-code'}));}
+       box.append(msg);
+       const act=document.createElement('div');act.className='su-actions';
+       const cancel=el('button','Otkaži prijavu');cancel.type='button';cancel.className='btn secondary';
+       cancel.onclick=async()=>{
+        if(!confirm('Otkazati prijavu?'))return;
+        cancel.disabled=true;
+        try{await rpc('cancel_signup',{p_token:mine.token});const s=store.get();delete s[event.id];store.set(s);await dropCloud(event.id);await loadCounts();await loadNames();render();}
+        catch(e){cancel.disabled=false;msg.append(el('p','Otkazivanje nije uspjelo.'))}
+       };
+       act.append(cancel);box.append(act);
+       return;
+      }
+      if(me&&nl&&nl.some(n=>String(n.short_name).toLowerCase()===shortName(me.name).toLowerCase())){
+       const who=el('p','Već si prijavljen/a na ovaj događaj ('+shortName(me.name)+').');who.className='su-seats';box.append(who);
+       box.append(Object.assign(el('div',otherDevice),{className:'su-msg su-ok'}));
+       return;
+      }
      }
      if(cap&&left<=0){box.append(Object.assign(el('p','Sva mjesta su popunjena.'),{className:'su-msg su-err'}));
       if(!window.DKUser)box.append(cancelByCode());return;}
@@ -164,14 +204,16 @@
         const n=Number(sz1.value);
         const token=await rpc('signup_for_event',{p_event_id:event.id,p_name:me.name,p_party_size:n,p_contact:me.email,p_note:null});
         const s=store.get();s[event.id]={token,name:me.name,size:n,acct:me.id};store.set(s);
-        counts[event.id]=(counts[event.id]||0)+n;
-        await loadNames();
+        if(mySign)mySign.set(String(event.id),n);
+        await loadCounts();await loadNames();
         await syncUp();
         render();
        }catch(e){
         if(String(e.message).includes('ALREADY_SIGNED')){
+         await loadMine();
+         if(mySign&&mySign.has(String(event.id))){await loadCounts();await loadNames();render();return;}
          row.remove();who.textContent='Već si prijavljen/a na ovaj događaj.';
-         o2.className='su-msg su-ok';o2.textContent=otherDevice;
+         o2.className='su-msg su-ok';o2.textContent=mySign?'Tvoje je ime već na popisu prijavljenih, ali je prijava upisana s drugim kontaktom pa je ne mogu otkazati ovdje. Javi se administratoru.':otherDevice;
          return;
         }
         one.disabled=false;o2.className='su-msg su-err';o2.textContent=human(e.message)
@@ -199,8 +241,7 @@
       try{
        const token=await rpc('signup_for_event',{p_event_id:event.id,p_name:nm.value,p_party_size:Number(sz.value),p_contact:ct.value,p_note:nt.value||null});
        const s=store.get();s[event.id]={token,name:nm.value.trim(),size:Number(sz.value)};store.set(s);
-       counts[event.id]=(counts[event.id]||0)+Number(sz.value);
-       await loadNames();
+       await loadCounts();await loadNames();
        render();
       }catch(e){go.disabled=false;out.className='su-msg su-err';out.textContent=human(e.message)}
      };
