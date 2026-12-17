@@ -62,15 +62,21 @@ function card(f,i,value){
 function profileEl(fams){
  const sec=el('section',null,'stats-box');
  const total=fams.reduce((a,f)=>a+f.items.length,0),got=fams.reduce((a,f)=>a+f.items.filter(i=>i.earned).length,0);
- sec.append(el('h2','Značke'),el('p','Osvojeno '+got+' od '+total+'. Uz osvojene prikazana je i sljedeća značka u svakoj skupini.','muted'));
+ const info=el('p','','muted');
  const grid=el('div');grid.style.cssText='display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px';
- const earned=[],locked=[];
- fams.forEach(f=>{
-  const next=f.items.find(i=>!i.earned);
-  f.items.forEach(i=>{if(i.earned)earned.push(card(f,i,f.value));else if(i===next)locked.push(card(f,i,f.value));});
- });
- grid.append(...earned,...locked);
- sec.append(grid);
+ const btn=el('button','Prikaži sve značke','btn secondary');btn.type='button';btn.style.marginTop='12px';
+ let all=false;
+ const draw=()=>{
+  grid.replaceChildren();
+  const list=[];
+  fams.forEach(f=>f.items.forEach(i=>{if(all||i.earned)list.push(card(f,i,f.value));}));
+  if(list.length)grid.append(...list);else grid.append(el('p','Još nema osvojenih značaka.','muted'));
+  info.textContent='Osvojeno '+got+' od '+total+'.'+(all?'':' Prikazane su samo osvojene značke.');
+  btn.textContent=all?'Prikaži samo osvojene':'Prikaži sve značke';
+ };
+ btn.onclick=()=>{all=!all;draw();};
+ draw();
+ sec.append(el('h2','Značke'),info,grid,btn);
  return sec;
 }
 window.DKBadges={compute,compactEl,profileEl};
