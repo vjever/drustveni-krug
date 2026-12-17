@@ -91,6 +91,7 @@
   const otherDevice='Prijava je napravljena na drugom uređaju pa je ovdje još ne mogu otkazati. Otvori stranicu Događaji prijavljen/a na tom uređaju jednom (osvježi stranicu) i prijava će se povezati s tvojim računom. Nakon toga je možeš otkazati s bilo kojeg uređaja.';
 
   root.replaceChildren();
+  const pastRoot=document.createElement('div');pastRoot.className='grid';pastRoot.hidden=true;pastRoot.style.marginTop='24px';
   const renders=[];
   const refresh=async()=>{await loadCloud();await loadMine();await syncUp();};
   window.addEventListener('dk-auth',async()=>{await refresh();renders.forEach(f=>f());});
@@ -250,7 +251,15 @@
     render();
     renders.push(render);
    }
-   root.append(card);
+   if(past)pastRoot.prepend(card);else root.append(card);
+  }
+  if(pastRoot.children.length){
+   const wrap=document.createElement('div');wrap.style.cssText='margin:24px 0 0;text-align:center';
+   const tg=el('button','');tg.type='button';tg.className='btn secondary';
+   const lbl=()=>(pastRoot.hidden?'Prikaži prijašnje događaje':'Sakrij prijašnje događaje')+' ('+pastRoot.children.length+')';
+   tg.textContent=lbl();
+   tg.onclick=()=>{pastRoot.hidden=!pastRoot.hidden;tg.textContent=lbl();};
+   wrap.append(tg);root.after(wrap,pastRoot);
   }
  }catch(error){
   root.replaceChildren();errorBox.hidden=false;
