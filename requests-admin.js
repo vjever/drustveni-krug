@@ -3,6 +3,7 @@
 if(typeof db==='undefined'||!db)return;
 const sec=$('requests-section');if(!sec)return;
 const label={pending:'Na čekanju',approved:'Odobreno',rejected:'Odbijeno'};
+async function notify(id){try{const {data,error}=await db.functions.invoke('notify-request',{body:{request_id:id}});if(error)return ' E-mailovi nisu poslani: '+error.message;if(data&&data.skipped)return '';return ' E-mailovi poslani: '+(data&&data.sent!=null?data.sent:0)+'.';}catch(e){return ' E-mailovi nisu poslani: '+e.message;}}
 async function load(){
 const {data,error}=await db.from('event_requests').select('*').order('created_at',{ascending:false});
 if(error){message('Greška pri učitavanju zahtjeva: '+error.message,'error');return;}
@@ -23,9 +24,10 @@ const a=await db.from('events').insert(ev);
 if(a.error){message('Događaj nije kreiran: '+a.error.message,'error');return;}
 const b=await db.from('event_requests').update({status:'approved',event_id:id,decided_at:new Date().toISOString()}).eq('id',r.id);
 if(b.error){message('Događaj je kreiran, ali status nije ažuriran: '+b.error.message,'error');return;}
-message('Zahtjev odobren, događaj je objavljen.');load();if(typeof loadEvents==='function')loadEvents();};
+const n=await notify(r.id);
+message('Zahtjev odobren, događaj je objavljen.'+n);load();if(typeof loadEvents==='function')loadEvents();};
 const no=safe('button','Odbij','btn secondary');no.type='button';
-no.onclick=async()=>{const {error}=await db.from('event_requests').update({status:'rejected',decided_at:new Date().toISOString()}).eq('id',r.id);if(error)message(error.message,'error');else{message('Zahtjev odbijen.');load();}};
+no.onclick=async()=>{const {error}=await db.from('event_requests').update({status:'rejected',decided_at:new Date().toISOString()}).eq('id',r.id);if(error)message(error.message,'error');else{const n=await notify(r.id);message('Zahtjev odbijen.'+n);load();}};
 actions.append(ok,no);}
 const del=safe('button','Obriši','btn danger');del.type='button';
 del.onclick=async()=>{if(!confirm('Obrisati zahtjev „'+r.game_name+'” ('+r.name+')?'))return;const {error}=await db.from('event_requests').delete().eq('id',r.id);if(error)message(error.message,'error');else{message('Zahtjev obrisan.');load();}};
