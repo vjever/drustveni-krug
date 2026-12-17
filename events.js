@@ -4,7 +4,7 @@
  const errorBox=document.getElementById('event-error');
  function el(tag,text){const n=document.createElement(tag);n.textContent=text;return n;}
  const css=document.createElement('style');
- css.textContent='.su-box{margin-top:14px;padding-top:14px;border-top:1px solid rgba(255,255,255,.12)}.su-seats{margin:0 0 10px;font-size:.95rem;opacity:.85}.su-form{display:grid;gap:10px;margin-top:12px}.su-form label{display:grid;gap:4px;font-size:.9rem}.su-form input,.su-form textarea,.su-form select{font:inherit;padding:9px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.25);background:rgba(0,0,0,.25);color:inherit;max-width:100%}.su-hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}.su-msg{margin:10px 0 0;padding:10px 12px;border-radius:8px;overflow-wrap:anywhere}.su-ok{background:rgba(60,160,100,.2)}.su-err{background:#49232d;color:#ffd4d4}.su-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;align-items:center}.su-actions select{width:auto;margin:0}.su-actions .btn{margin:0}.su-code{font-family:monospace;user-select:all}.ev-cal{margin-top:12px}.su-names{margin:0 0 10px;font-size:.9rem;opacity:.8}';
+ css.textContent='.su-box{margin-top:14px;padding-top:14px;border-top:1px solid rgba(255,255,255,.12)}.su-seats{margin:0 0 10px;font-size:.95rem;opacity:.85}.su-form{display:grid;gap:10px;margin-top:12px}.su-form label{display:grid;gap:4px;font-size:.9rem}.su-form input,.su-form textarea,.su-form select{font:inherit;padding:9px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.25);background:rgba(0,0,0,.25);color:inherit;max-width:100%}.su-hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}.su-msg{margin:10px 0 0;padding:10px 12px;border-radius:8px;overflow-wrap:anywhere}.su-ok{background:rgba(60,160,100,.2)}.su-err{background:#49232d;color:#ffd4d4}.su-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;align-items:center}.su-actions select{width:auto;margin:0}.su-actions .btn{margin:0}.su-code{font-family:monospace;user-select:all}.ev-cal{margin-top:12px}.su-names{margin:0 0 10px;font-size:.9rem;opacity:.8}.vt-box{margin-top:14px;padding-top:14px;border-top:1px solid rgba(255,255,255,.12)}.vt-box h3{margin:0 0 10px;font-size:1rem}.vt-row{margin:0 0 12px}.vt-top{display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap}.vt-top .btn{margin:0;padding:6px 12px;font-size:.85rem}.vt-bar{height:6px;border-radius:4px;background:rgba(255,255,255,.12);margin-top:6px;overflow:hidden}.vt-bar i{display:block;height:100%;background:#a78bfa}';
  document.head.append(css);
  const pad=n=>String(n).padStart(2,'0');
  const icsEsc=s=>String(s||'').replace(/\\/g,'\\\\').replace(/\r?\n/g,'\\n').replace(/,/g,'\\,').replace(/;/g,'\\;');
@@ -47,6 +47,13 @@
   let names={};
   const loadNames=async()=>{try{const n={};(await rpc('event_signup_names')).forEach(r=>{(n[r.event_id]=n[r.event_id]||[]).push(r)});names=n}catch(e){console.warn('Imena prijavljenih nedostupna:',e)}};
   await loadNames();
+  let votes={},myVotes={};
+  const loadVotes=async()=>{try{const v={};(await rpc('event_vote_counts')).forEach(r=>{(v[r.event_id]=v[r.event_id]||[]).push(r)});votes=v}catch(e){console.warn('Glasanje nedostupno:',e)}};
+  const loadMyVotes=async()=>{try{const s=window.dkSb;if(!s||!window.DKUser){myVotes={};return;}const {data:rows,error}=await s.rpc('my_event_votes');if(error)throw error;const m={};(rows||[]).forEach(r=>{m[r.event_id]=r.game_id});myVotes=m;}catch(e){myVotes={};}};
+  await loadVotes();
+  const gl=n=>n+' '+(n%10===1&&n%100!==11?'glas':(n%10>=2&&n%10<=4&&(n%100<10||n%100>=20)?'glasa':'glasova'));
+  const VERR={VOTING_CLOSED:'Glasanje je zatvoreno.',NOT_SIGNED:'Glasati mogu samo osobe prijavljene na ovaj događaj.',NOT_LOGGED_IN:'Prijavi se za glasanje.',EVENT_PAST:'Događaj je već prošao.',NO_OPTION:'Ta igra nije u ponudi.'};
+  const voteErr=m=>{for(const k in VERR)if(String(m).includes(k))return VERR[k];return 'Glasanje nije uspjelo. Pokušaj ponovno.'};
   const store={get(){try{return JSON.parse(localStorage.getItem('dk_signups')||'{}')}catch{return {}}},set(v){try{localStorage.setItem('dk_signups',JSON.stringify(v))}catch{}}};
   let mySign=null;
   const loadMine=async()=>{
@@ -93,7 +100,7 @@
   root.replaceChildren();
   const pastRoot=document.createElement('div');pastRoot.className='grid';pastRoot.hidden=true;pastRoot.style.marginTop='24px';
   const renders=[];
-  const refresh=async()=>{await loadCloud();await loadMine();await syncUp();};
+  const refresh=async()=>{await loadCloud();await loadMine();await loadMyVotes();await syncUp();};
   window.addEventListener('dk-auth',async()=>{await refresh();renders.forEach(f=>f());});
   if(!data.length){root.append(el('p','Trenutačno nema javno dostupnih događaja.'));return;}
   await refresh();
@@ -113,6 +120,41 @@
     const cal=el('button','📅 Dodaj u kalendar');cal.type='button';cal.className='btn secondary';
     cal.onclick=()=>downloadIcs(event);calWrap.append(cal);card.append(calWrap);
     if(event.is_private){const pv=el('p','🔒 Privatni događaj – prijave nisu potrebne.');pv.className='su-seats';pv.style.marginTop='12px';card.append(pv);root.append(card);continue;}
+    const vbox=document.createElement('div');vbox.className='vt-box';card.append(vbox);
+    const renderVote=()=>{
+     vbox.replaceChildren();
+     const opts=votes[event.id];
+     if(!opts||!opts.length){vbox.hidden=true;return;}
+     vbox.hidden=false;
+     const closed=!!opts[0].voting_closed;
+     const me=window.DKUser;
+     const signed=!!(me&&mySign&&mySign.has(String(event.id)));
+     const mine=myVotes[event.id];
+     const total=opts.reduce((s,o)=>s+(Number(o.votes)||0),0);
+     vbox.append(el('h3',closed?'Odabrana igra':'Glasaj za igru'));
+     opts.forEach(o=>{
+      const n=Number(o.votes)||0;
+      const row=document.createElement('div');row.className='vt-row';
+      const top=document.createElement('div');top.className='vt-top';
+      top.append(el('span',(o.is_winner?'🏆 ':'')+o.game_name+' · '+gl(n)));
+      if(!closed){
+       const b=el('button',mine===o.game_id?'✓ Tvoj glas':'Glasaj');b.type='button';b.className='btn'+(mine===o.game_id?'':' secondary');b.disabled=!signed;
+       b.onclick=async()=>{
+        b.disabled=true;
+        try{const {error}=await window.dkSb.rpc('vote_for_game',{p_event_id:String(event.id),p_game_id:o.game_id});if(error)throw error;await loadVotes();await loadMyVotes();renderVote();}
+        catch(e){b.disabled=false;vbox.append(Object.assign(el('p',voteErr(e.message)),{className:'su-msg su-err'}));}
+       };
+       top.append(b);
+      }
+      const bar=document.createElement('div');bar.className='vt-bar';
+      const fill=document.createElement('i');fill.style.width=(total?Math.round(n/total*100):0)+'%';bar.append(fill);
+      row.append(top,bar);vbox.append(row);
+     });
+     if(!closed){
+      const hint=el('p',!me?'Prijavi se i prijavi na događaj da bi mogao/la glasati.':(!signed?'Glasati mogu samo osobe prijavljene na ovaj događaj.':'Glas možeš promijeniti dok glasanje traje.'));
+      hint.className='su-seats';vbox.append(hint);
+     }
+    };
     const box=document.createElement('div');box.className='su-box';card.append(box);
     const cap=event.capacity?Number(event.capacity):null;
     const cancelByCode=()=>{
@@ -131,6 +173,7 @@
     };
     const render=()=>{
      box.replaceChildren();
+     renderVote();
      const taken=counts[event.id]||0;
      const left=cap?Math.max(cap-taken,0):null;
      const seats=el('p',cap?('Slobodno mjesta: '+left+' / '+cap):('Prijavljeno osoba: '+taken));seats.className='su-seats';box.append(seats);
