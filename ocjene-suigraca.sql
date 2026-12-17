@@ -47,7 +47,7 @@ begin
      or not exists (select 1 from public.match_results r where r.match_id::text = p_match_id and r.member_id::text = p_target) then
     raise exception 'NOT_IN_MATCH';
   end if;
-  if t is not null and t <> all (array['Fair play','Dobar učitelj pravila','Strpljiv','Duša društva','Taktičar','Cry baby','Predugo razmišlja','Svađalac','Kingmaker','Pravila-lawyer']) then
+  if t is not null and t <> all (array['Fair play','Dobar učitelj pravila','Strpljiv','Duša društva','Taktičar','Dobar gubitnik','Skromni pobjednik','Diplomat','Majstor blefa','Brzi potezi','Domaćin','Mozak operacije','Cry baby','Predugo razmišlja','Svađalac','Kingmaker','Pravila-lawyer','Juda','Nije ga briga','Pametuje','Mobitel u ruci','Mijenja potez','Drama queen','Uvijek kasni','Pobjeda po svaku cijenu']) then
     raise exception 'BAD_TAG';
   end if;
   if c is not null and char_length(c) > 300 then raise exception 'TOO_LONG'; end if;
