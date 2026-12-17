@@ -2,7 +2,9 @@
 (()=>{
 const box=document.getElementById('poruke');
 if(!box)return;
+const NS='http://www.w3.org/2000/svg';
 const el=(t,x,c)=>{const n=document.createElement(t);if(x!=null)n.textContent=x;if(c)n.className=c;return n;};
+const sv=(t,a)=>{const n=document.createElementNS(NS,t);for(const k in a)n.setAttribute(k,a[k]);return n;};
 const ERR={RATE_LIMIT:'Previše poruka u kratkom roku. Pokušaj kasnije.',TOO_LONG:'Poruka je predugačka (najviše 500 znakova).',EMPTY:'Upiši poruku.',NO_MEMBER:'Tvoj račun nije povezan s članom udruge.',NO_RECIPIENT:'Primatelj nije pronađen.',SELF:'Ne možeš poslati poruku samom sebi.'};
 const human=m=>{for(const k in ERR)if(String(m).includes(k))return ERR[k];return 'Slanje nije uspjelo. Pokušaj ponovno.';};
 const when=d=>new Date(d).toLocaleString('hr-HR',{dateStyle:'short',timeStyle:'short'});
@@ -25,9 +27,9 @@ function bubble(sb,m,otherName){
  return b;
 }
 function threadPanel(sb,otherId,otherName,onRead){
- const wrap=el('div');wrap.style.cssText='margin:8px 0';
- const list=el('div');list.style.cssText='display:flex;flex-direction:column;max-height:360px;overflow-y:auto;padding:4px';
- const ta=document.createElement('textarea');ta.maxLength=500;ta.rows=3;ta.placeholder='Poruka za '+otherName+'…';ta.style.cssText='width:100%;max-width:520px;box-sizing:border-box;margin-top:8px';
+ const wrap=el('div');
+ const list=el('div');list.style.cssText='display:flex;flex-direction:column;max-height:45vh;overflow-y:auto;padding:4px';
+ const ta=document.createElement('textarea');ta.maxLength=500;ta.rows=3;ta.placeholder='Poruka za '+otherName+'…';ta.style.cssText='width:100%;box-sizing:border-box;margin-top:10px';
  const cnt=el('span','0 / 500','muted');
  const send=el('button','Pošalji');send.type='button';send.className='btn';
  const st=el('p','','muted');
@@ -54,40 +56,75 @@ function threadPanel(sb,otherId,otherName,onRead){
  wrap.append(list,ta,el('br'),cnt,' ',send,st);
  return {el:wrap,refresh};
 }
-async function inbox(sb){
+let parts=null;
+function dialog(){
+ if(parts)return parts;
+ const dlg=document.createElement('dialog');
+ dlg.setAttribute('aria-label','Poruke');
+ dlg.style.cssText='width:min(560px,94vw);max-height:85vh;padding:0;border:1px solid rgba(167,139,250,.45);border-radius:16px;background:#141935;color:#e9e5ff;box-shadow:0 10px 40px rgba(0,0,0,.6);overflow:hidden';
+ const head=el('div');head.style.cssText='display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid rgba(255,255,255,.12)';
+ const back=el('button','←');back.type='button';back.setAttribute('aria-label','Natrag na razgovore');
+ const title=el('h2','Poruke');title.style.cssText='margin:0;font-size:1.1rem;flex:1';
+ const close=el('button','✕');close.type='button';close.setAttribute('aria-label','Zatvori');
+ [back,close].forEach(b=>{b.style.cssText='background:transparent;border:1px solid rgba(255,255,255,.2);color:inherit;border-radius:8px;width:34px;height:34px;cursor:pointer;font-size:1rem';});
+ const body=el('div');body.style.cssText='padding:12px 14px;overflow-y:auto;max-height:calc(85vh - 62px)';
+ head.append(back,title,close);dlg.append(head,body);document.body.append(dlg);
+ close.onclick=()=>dlg.close();
+ dlg.addEventListener('click',e=>{if(e.target===dlg)dlg.close();});
+ parts={dlg,back,title,body};
+ return parts;
+}
+function fab(label){
+ const btn=document.createElement('button');btn.type='button';btn.title=label;btn.setAttribute('aria-label',label);
+ btn.style.cssText='position:relative;width:46px;height:46px;border-radius:50%;border:1px solid rgba(167,139,250,.6);background:linear-gradient(135deg,#2a2150,#1a1f3d);color:#e9e5ff;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.35);padding:0';
+ const s=sv('svg',{viewBox:'0 0 24 24',width:'24',height:'24',fill:'none',stroke:'currentColor','stroke-width':'1.8','stroke-linecap':'round','stroke-linejoin':'round','aria-hidden':'true'});
+ s.append(sv('path',{d:'M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z'}));
+ [8.5,12.5,16.5].forEach(x=>s.append(sv('circle',{cx:x,cy:'11.8',r:'0.9',fill:'currentColor',stroke:'none'})));
+ btn.append(s);
+ const bd=el('span','');bd.hidden=true;
+ bd.style.cssText='position:absolute;top:-5px;right:-5px;min-width:19px;height:19px;padding:0 5px;box-sizing:border-box;border-radius:10px;background:#ef4444;color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center';
+ btn.append(bd);
+ const setBadge=n=>{bd.hidden=!n;bd.textContent=n>9?'9+':String(n||'');btn.setAttribute('aria-label',label+(n?' ('+n+' nepročitanih)':''));};
+ return {btn,setBadge};
+}
+const sumUnread=rows=>(rows||[]).reduce((s,r)=>s+(r.unread||0),0);
+async function showList(ctx){
+ const {sb,P,nm}=ctx;
+ P.title.textContent='Poruke';P.back.hidden=true;P.body.replaceChildren(el('p','Učitavanje…','muted'));
  const {data,error}=await sb.rpc('my_conversations');
- if(error)return;
- const rows=data||[],nm=await names(sb);
- let total=rows.reduce((s,r)=>s+(r.unread||0),0);
- const d=document.createElement('details');d.style.margin='12px 0';
- const sum=el('summary','');sum.style.cssText='cursor:pointer;font-weight:700';
- const upd=()=>{sum.textContent='💬 Poruke'+(total?' ('+total+' '+(total===1?'nova':'nove')+')':'');};
- upd();d.append(sum);
- if(!rows.length)d.append(el('p','Nema poruka.','muted'));
- rows.forEach(r=>{
-  const who=nm.get(String(r.other_member))||'Član';
-  let unread=r.unread||0;
-  const c=document.createElement('details');c.style.cssText='margin:8px 0;padding:8px 12px;border-radius:10px;background:rgba(255,255,255,.06);border-left:4px solid '+(unread?'#a78bfa':'rgba(255,255,255,.2)');
-  const cs=el('summary','');cs.style.cursor='pointer';
+ P.body.replaceChildren();
+ if(error){P.body.append(el('p','Poruke trenutno nisu dostupne. Administrator treba pokrenuti poruke-povijest.sql u Supabaseu.','stats-error'));return;}
+ ctx.setBadge(sumUnread(data));
+ if(!data.length){P.body.append(el('p','Nema poruka. Poruku možeš poslati s profila drugog člana.','muted'));return;}
+ data.forEach(r=>{
+  const who=nm.get(String(r.other_member))||'Član',unread=r.unread||0;
+  const b=document.createElement('button');b.type='button';
+  b.style.cssText='display:block;width:100%;text-align:left;margin:8px 0;padding:10px 12px;border-radius:10px;background:rgba(255,255,255,.06);color:inherit;cursor:pointer;border:1px solid rgba(255,255,255,.12);border-left:4px solid '+(unread?'#a78bfa':'rgba(255,255,255,.2)');
+  const top=el('div');top.style.cssText='display:flex;justify-content:space-between;gap:8px';
+  top.append(el('strong',who+(unread?' ('+unread+')':'')),el('span',when(r.last_at),'muted'));
   const prev=(r.last_from_me?'Ja: ':'')+String(r.last_body||'').replace(/\s+/g,' ');
-  const draw=()=>{cs.textContent='';const s=el('strong',who+(unread?' ('+unread+')':''));cs.append(s,el('span',' · '+when(r.last_at)+' · '+(prev.length>60?prev.slice(0,60)+'…':prev),'muted'));};
-  draw();c.append(cs);
-  let panel=null;
-  c.addEventListener('toggle',async()=>{
-   if(!c.open||panel)return;
-   panel=threadPanel(sb,r.other_member,who,()=>{total=Math.max(0,total-unread);unread=0;c.style.borderLeftColor='rgba(255,255,255,.2)';draw();upd();});
-   c.append(panel.el);await panel.refresh();
-  });
-  d.append(c);
+  const pv=el('div',prev.length>80?prev.slice(0,80)+'…':prev,'muted');pv.style.marginTop='4px';
+  b.append(top,pv);
+  b.onclick=()=>showThread(ctx,r.other_member,who,true);
+  P.body.append(b);
  });
- box.append(d);
- if(total&&rows.length===1){d.open=true;}
+}
+async function showThread(ctx,id,who,fromList){
+ const {sb,P}=ctx;
+ P.title.textContent=who;P.back.hidden=!fromList;
+ P.back.onclick=()=>showList(ctx);
+ P.body.replaceChildren();
+ const t=threadPanel(sb,id,who,()=>ctx.refresh());
+ P.body.append(t.el);
+ await t.refresh();
 }
 let run=0;
 async function load(){
  const my=++run,sb=window.dkSb,u=window.DKUser;
  box.replaceChildren();
  if(!sb||!u)return;
+ const main=box.parentElement;if(main)main.style.position='relative';
+ box.style.cssText='position:absolute;top:14px;right:14px;z-index:5';
  const clan=new URLSearchParams(location.search).get('clan');
  try{
   const link=await sb.from('member_accounts').select('member_id').eq('user_id',u.id).maybeSingle();
@@ -96,17 +133,19 @@ async function load(){
   if(clan&&String(clan)!==selfId){
    const m=await sb.from('members').select('id,name').eq('id',clan).maybeSingle();
    if(m.error||!m.data||my!==run)return;
-   const open=el('button','💬 Pošalji poruku');open.type='button';open.className='btn secondary';
-   open.setAttribute('aria-label','Privatne poruke s: '+m.data.name);
-   const holder=el('div');holder.hidden=true;
-   let panel=null;
-   open.onclick=async()=>{
-    holder.hidden=!holder.hidden;
-    if(!holder.hidden&&!panel){panel=threadPanel(sb,m.data.id,m.data.name);holder.append(panel.el);await panel.refresh();}
-   };
-   box.append(open,holder);
+   const f=fab('Pošalji poruku: '+m.data.name);
+   const ctx={sb,nm:new Map(),setBadge:()=>{},refresh:()=>{}};
+   f.btn.onclick=()=>{ctx.P=dialog();ctx.P.dlg.onclose=null;ctx.P.dlg.showModal();showThread(ctx,m.data.id,m.data.name,false);};
+   box.append(f.btn);
   }else{
-   await inbox(sb);
+   const nm=await names(sb);
+   if(my!==run)return;
+   const f=fab('Poruke');
+   const ctx={sb,nm,setBadge:f.setBadge};
+   ctx.refresh=async()=>{const {data,error}=await sb.rpc('my_conversations');if(!error)f.setBadge(sumUnread(data));};
+   f.btn.onclick=()=>{ctx.P=dialog();ctx.P.dlg.onclose=()=>ctx.refresh();ctx.P.dlg.showModal();showList(ctx);};
+   box.append(f.btn);
+   await ctx.refresh();
   }
  }catch(e){console.warn(e);}
 }
