@@ -39,7 +39,7 @@ catch(err){msg.textContent='Slanje nije uspjelo: '+err.message;}finally{send.dis
 inner.append(title,intro,form);dlg.append(inner);
 dlg.addEventListener('click',e=>{if(e.target===dlg)dlg.close();});
 document.body.append(dlg);}
-function open(id,name){if(!dlg)build();cur={id,name};title.textContent='Predloži termin: '+name;msg.textContent='';dlg.showModal();}
+function open(id,name){if(!dlg)build();cur={id,name};title.textContent='Predloži termin: '+name;msg.textContent='';const u=window.DKUser;if(u){if(!nm.value)nm.value=u.name||'';if(!ct.value)ct.value=u.email||'';}dlg.showModal();}
 function btnFor(id,name){const b=mk('button','Predloži termin');b.type='button';b.style.cssText=pill;b.addEventListener('click',e=>{e.stopPropagation();open(id,name);});return b;}
 const list=document.getElementById('games');
 if(list){
