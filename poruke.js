@@ -74,9 +74,18 @@ function dialog(){
  parts={dlg,back,title,body};
  return parts;
 }
+const PILL='border:1px solid rgba(167,139,250,.6);background:linear-gradient(135deg,#2a2150,#1a1f3d);color:#e9e5ff;box-shadow:0 2px 10px rgba(0,0,0,.35)';
+function membersLink(){
+ const a=document.createElement('a');a.href='clanovi.html';a.title='Ostali članovi';
+ a.style.cssText='height:46px;box-sizing:border-box;padding:0 14px;border-radius:23px;display:inline-flex;align-items:center;gap:8px;font-weight:600;font-size:.9rem;white-space:nowrap;text-decoration:none;'+PILL;
+ const s=sv('svg',{viewBox:'0 0 24 24',width:'20',height:'20',fill:'none',stroke:'currentColor','stroke-width':'1.8','stroke-linecap':'round','stroke-linejoin':'round','aria-hidden':'true'});
+ s.append(sv('path',{d:'M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2'}),sv('circle',{cx:'9',cy:'7',r:'4'}),sv('path',{d:'M23 21v-2a4 4 0 0 0-3-3.87'}),sv('path',{d:'M16 3.13a4 4 0 0 1 0 7.75'}));
+ a.append(s,document.createTextNode('Ostali članovi'));
+ return a;
+}
 function fab(label){
  const btn=document.createElement('button');btn.type='button';btn.title=label;btn.setAttribute('aria-label',label);
- btn.style.cssText='position:relative;width:46px;height:46px;border-radius:50%;border:1px solid rgba(167,139,250,.6);background:linear-gradient(135deg,#2a2150,#1a1f3d);color:#e9e5ff;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.35);padding:0';
+ btn.style.cssText='position:relative;width:46px;height:46px;border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;'+PILL;
  const s=sv('svg',{viewBox:'0 0 24 24',width:'24',height:'24',fill:'none',stroke:'currentColor','stroke-width':'1.8','stroke-linecap':'round','stroke-linejoin':'round','aria-hidden':'true'});
  s.append(sv('path',{d:'M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z'}));
  [8.5,12.5,16.5].forEach(x=>s.append(sv('circle',{cx:x,cy:'11.8',r:'0.9',fill:'currentColor',stroke:'none'})));
@@ -124,7 +133,8 @@ async function load(){
  box.replaceChildren();
  if(!sb||!u)return;
  const main=box.parentElement;if(main)main.style.position='relative';
- box.style.cssText='position:absolute;top:14px;right:14px;z-index:5';
+ box.style.cssText='position:absolute;top:14px;right:14px;z-index:5;display:flex;gap:10px;align-items:center';
+ box.append(membersLink());
  const clan=new URLSearchParams(location.search).get('clan');
  try{
   const link=await sb.from('member_accounts').select('member_id').eq('user_id',u.id).maybeSingle();
