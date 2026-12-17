@@ -3,6 +3,7 @@
 const root=document.getElementById('profil'),NS='http://www.w3.org/2000/svg';
 const el=(t,x,c)=>{const n=document.createElement(t);if(x!=null)n.textContent=x;if(c)n.className=c;return n;};
 const sv=(t,a,x)=>{const n=document.createElementNS(NS,t);for(const k in a)n.setAttribute(k,a[k]);if(x!=null)n.textContent=x;return n;};
+const stl=document.createElement('style');stl.textContent='details.zl>summary{list-style:none;display:inline-block;cursor:pointer;margin:0}details.zl>summary::-webkit-details-marker{display:none}';document.head.append(stl);
 const INK='#e9e5ff',MUTE='#aab5d4',GRID='rgba(255,255,255,.14)',ACC='#a78bfa',WIN='#34d399',OTH='#fb923c',OTHW='#fde047';
 const pct=x=>Math.round(x)+' %';
 const fmtN=v=>v.toLocaleString('hr-HR',{maximumFractionDigits:2});
@@ -102,9 +103,9 @@ function notesPanel(sb,entries,members,mid){
  entries.slice(0,10).forEach(e=>{
   const others=(e.players||[]).filter(p=>String(p)!==String(mid));
   if(!others.length)return;
-  const d=document.createElement('details');d.style.margin='8px 0';
-  d.append(el('summary',window.DK.date(e.date)+' · '+e.game));
-  const body=el('div');d.append(body);
+  const d=document.createElement('details');d.className='zl';d.style.margin='8px 0';
+  d.append(el('summary',window.DK.date(e.date)+' · '+e.game,'btn secondary'));
+  const body=el('div');body.style.marginTop='8px';d.append(body);
   let loaded=false;
   d.addEventListener('toggle',async()=>{
    if(!d.open||loaded)return;
