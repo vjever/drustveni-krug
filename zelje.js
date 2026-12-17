@@ -3,6 +3,7 @@
 const main=document.querySelector('main'),games=document.getElementById('games'),toolbar=document.querySelector('.toolbar');
 if(!main||!games||!toolbar)return;
 const mk=(t,x,c)=>{const n=document.createElement(t);if(x!=null)n.textContent=x;if(c)n.className=c;return n;};
+const st=document.createElement('style');st.textContent='details.zl>summary{list-style:none;display:inline-block;cursor:pointer;margin:0}details.zl>summary::-webkit-details-marker{display:none}';document.head.append(st);
 const hideEls=[toolbar,document.querySelector('.results'),games,document.getElementById('error')].filter(Boolean);
 const bar=mk('div',null,'tabs');
 const bZ=mk('button','Zbirka','btn active'),bW=mk('button','Lista želja','btn secondary');
@@ -34,10 +35,10 @@ function render(rows){
  const done=rows.filter(w=>w.status!=='open').sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at)));
  sec.replaceChildren(mk('h2','Lista želja'),mk('p','Predloži igru koju bi želio/željela vidjeti u zbirci i glasaj za tuđe prijedloge. Rezultati pomažu pri odluci što kupiti ili donirati. Lista je vidljiva samo prijavljenim članovima.','intro'));
  if(flash){const f=mk('div',flash,'status error');sec.append(f);flash='';}
- const det=mk('details');det.style.margin='14px 0';det.open=formOpen;
+ const det=mk('details');det.className='zl';det.style.margin='14px 0';det.open=formOpen;
  det.addEventListener('toggle',()=>{formOpen=det.open;});
- det.append(mk('summary','Predloži igru'));
- const form=document.createElement('form');
+ det.append(mk('summary','+ Predloži igru','btn'));
+ const form=document.createElement('form');form.style.marginTop='12px';
  const inp=(type,o)=>Object.assign(document.createElement('input'),Object.assign({type},o||{}));
  const ti=inp('text',{required:true,minLength:2,maxLength:120,placeholder:'Naziv igre'});
  const ur=inp('url',{maxLength:300,placeholder:'https://boardgamegeek.com/…'});
@@ -74,7 +75,7 @@ function render(rows){
  });
  if(done.length){
   const dd=mk('details');dd.style.marginTop='18px';
-  dd.append(mk('summary','Nabavljeno i doniranо ('+done.length+')'.replace('doniranо','donirano')));
+  dd.append(mk('summary','Nabavljeno i donirano ('+done.length+')'));
   done.forEach(w=>{const p=mk('p',(w.status==='bought'?'🛒 Nabavljeno: ':'🎁 Donirano: ')+w.title+' · '+gl(Number(w.votes)||0),'muted');dd.append(p);});
   sec.append(dd);
  }
