@@ -62,7 +62,8 @@ async function load(){
    const win=comp?r.rank===1:m.outcome==='win';
    s.n++;if(win)s.w++;
    s.xp+=matchXp({comp,rank:r.rank,n,win,dur:m.duration_min||null,prog:m.progress==null?null:Number(m.progress),diff:diff.get(name),bgg:bg[name]});
-   s.e.push({id:String(m.id),date:m.played_on||null,comp,win,gameId:String(m.game_id),dur:m.duration_min||null,diff:diff.get(name)||null});
+   const b=bg[name];
+   s.e.push({id:String(m.id),date:m.played_on||null,comp,win,gameId:String(m.game_id),dur:m.duration_min||(b?(b.min+b.max)/2:null),diff:diff.get(name)||null});
   });
   const rows=[...st.values()].sort((a,b)=>b.xp-a.xp||b.n-a.n||a.m.name.localeCompare(b.m.name,'hr'));
   root.replaceChildren();

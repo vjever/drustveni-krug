@@ -4,15 +4,15 @@ const el=(t,x,c)=>{const n=document.createElement(t);if(x!=null)n.textContent=x;
 const LV=['#a1887f','#90a4ae','#fbc02d','#42a5f5','#ab47bc'];
 const UNIT={maxDur:' min'};
 const FAM=[
- {k:'n',icon:'🎲',items:[[1,'Prva partija','Odigraj prvu partiju'],[10,'10 odigranih partija','Odigraj 10 partija'],[25,'25 odigranih partija','Odigraj 25 partija'],[50,'50 odigranih partija','Odigraj 50 partija'],[100,'100 odigranih partija','Odigraj 100 partija']]},
- {k:'games',icon:'🧩',items:[[5,'5 različitih igara','Zaigraj 5 različitih igara'],[10,'10 različitih igara','Zaigraj 10 različitih igara'],[20,'20 različitih igara','Zaigraj 20 različitih igara']]},
- {k:'w',icon:'🏆',items:[[1,'Prva pobjeda','Pobijedi u partiji'],[10,'10 pobjeda','Pobijedi u 10 partija'],[25,'25 pobjeda','Pobijedi u 25 partija'],[50,'50 pobjeda','Pobijedi u 50 partija']]},
- {k:'days',icon:'📅',items:[[1,'Prvi događaj','Sudjeluj u partiji na igraonici'],[5,'5 događaja','Sudjeluj na 5 različitih igraonica'],[10,'10 događaja','Sudjeluj na 10 različitih igraonica'],[25,'25 događaja','Sudjeluj na 25 različitih igraonica']]},
+ {k:'n',icon:'🎲',items:[[1,'Prva partija','Odigraj prvu partiju'],[10,'10 odigranih partija','Odigraj 10 partija'],[50,'50 odigranih partija','Odigraj 50 partija'],[100,'100 odigranih partija','Odigraj 100 partija']]},
+ {k:'games',icon:'🧩',items:[[5,'5 različitih igara','Zaigraj 5 različitih igara'],[10,'10 različitih igara','Zaigraj 10 različitih igara'],[20,'20 različitih igara','Zaigraj 20 različitih igara'],[50,'50 različitih igara','Zaigraj 50 različitih igara']]},
+ {k:'w',icon:'🏆',items:[[1,'Prva pobjeda','Pobijedi u partiji'],[10,'10 pobjeda','Pobijedi u 10 partija'],[25,'25 pobjeda','Pobijedi u 25 partija'],[50,'50 pobjeda','Pobijedi u 50 partija'],[100,'100 pobjeda','Pobijedi u 100 partija']]},
+ {k:'days',icon:'📅',items:[[1,'Prvi događaj','Sudjeluj u partiji na igraonici'],[5,'5 događaja','Sudjeluj na 5 različitih igraonica'],[10,'10 događaja','Sudjeluj na 10 različitih igraonica'],[25,'25 događaja','Sudjeluj na 25 različitih igraonica'],[50,'50 događaja','Sudjeluj na 50 različitih igraonica']]},
  {k:'streak',icon:'🔥',items:[[3,'Hat-trick','Pobijedi u 3 partije zaredom'],[5,'Nezaustavljiv','Pobijedi u 5 partija zaredom']]},
- {k:'coopW',icon:'🤝',items:[[1,'Prva timska pobjeda','Pobijedi u kooperativnoj partiji'],[5,'Timski igrač','Pobijedi u 5 kooperativnih partija'],[15,'Kapetan ekipe','Pobijedi u 15 kooperativnih partija']]},
- {k:'compN',icon:'⚔️',items:[[10,'Natjecatelj','Odigraj 10 natjecateljskih partija'],[30,'Veteran arene','Odigraj 30 natjecateljskih partija']]},
+ {k:'coopW',icon:'🤝',items:[[1,'Prva timska pobjeda','Pobijedi u kooperativnoj partiji'],[5,'Timski igrač','Pobijedi u 5 kooperativnih partija'],[25,'Kapetan ekipe','Pobijedi u 25 kooperativnih partija'],[50,'Gospodar saveza','Pobijedi u 50 kooperativnih partija']]},
+ {k:'compN',icon:'⚔️',items:[[10,'Natjecatelj','Odigraj 10 natjecateljskih partija'],[25,'Veteran arene','Odigraj 25 natjecateljskih partija'],[50,'Gladijator','Odigraj 50 natjecateljskih partija'],[100,'Legenda arene','Odigraj 100 natjecateljskih partija']]},
  {k:'maxDur',icon:'⏳',items:[[180,'Maratonac','Odigraj partiju dugu barem 3 sata']]},
- {k:'hardW',icon:'🧠',items:[[1,'Hrabri strateg','Pobijedi u partiji zahtjevne igre'],[5,'Majstor teških igara','Pobijedi u 5 partija zahtjevnih igara']]}
+ {k:'hardW',icon:'🧠',items:[[5,'Hrabri strateg','Pobijedi u 5 partija zahtjevnih igara'],[25,'Majstor teških igara','Pobijedi u 25 partija zahtjevnih igara'],[50,'Veliki majstor','Pobijedi u 50 partija zahtjevnih igara'],[100,'Legenda strategije','Pobijedi u 100 partija zahtjevnih igara']]}
 ];
 function stats(es){
  const s={n:0,games:0,w:0,days:0,streak:0,coopW:0,compN:0,maxDur:0,hardW:0};
@@ -78,6 +78,7 @@ window.DKBadges={compute,compactEl,profileEl};
 const box=document.getElementById('znacke');
 if(!box)return;
 async function page(build){const out=[];for(let o=0;;o+=500){const {data,error}=await build().range(o,o+499);if(error)throw error;out.push(...data);if(data.length<500)return out;}}
+async function loadJson(name){try{const r=await fetch(name,{cache:'no-store'});return await r.json();}catch(e){return null;}}
 let run=0;
 async function load(){
  const my=++run,sb=window.dkSb,u=window.DKUser;
@@ -99,14 +100,15 @@ async function load(){
    for(const c of cols){const q=await sb.from('matches').select(c).in('id',chunk);if(!q.error){rows=q.data;break;}}
    (rows||[]).forEach(m=>mm.set(String(m.id),m));
   }
-  const games=await page(()=>sb.from('games').select('id,difficulty').order('id'));
-  const gd=new Map(games.map(g=>[String(g.id),g.difficulty]));
+  const games=await page(()=>sb.from('games').select('id,name,difficulty').order('id'));
+  const gd=new Map(games.map(g=>[String(g.id),g]));
+  const bg=(await loadJson('bgg-data.json'))||{};
   if(my!==run)return;
   const es=[];
   res.forEach(r=>{
    const m=mm.get(String(r.match_id));if(!m)return;
-   const comp=m.mode==='competitive';
-   es.push({id:String(m.id),date:m.played_on||null,comp,win:comp?r.rank===1:m.outcome==='win',gameId:String(m.game_id),dur:m.duration_min||null,diff:gd.get(String(m.game_id))||null});
+   const comp=m.mode==='competitive',g=gd.get(String(m.game_id)),b=g?bg[g.name]:null;
+   es.push({id:String(m.id),date:m.played_on||null,comp,win:comp?r.rank===1:m.outcome==='win',gameId:String(m.game_id),dur:m.duration_min||(b?(b.min+b.max)/2:null),diff:g?g.difficulty:null});
   });
   box.replaceChildren(profileEl(compute(es)));
  }catch(e){console.warn('Značke:',e);}
