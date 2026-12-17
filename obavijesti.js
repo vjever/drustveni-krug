@@ -19,7 +19,7 @@ async function load(){
   sec.append(el('h2','Obavijesti'));
   const lab=el('label','');lab.style.cssText='display:flex;gap:10px;align-items:center;cursor:pointer';
   const cb=document.createElement('input');cb.type='checkbox';cb.checked=data!==false;
-  lab.append(cb,el('span','Å alji mi e-mail kad se objavi novi termin'));
+  lab.append(cb,el('span','Šalji mi e-mail kad se objavi novi termin'));
   const st=el('p','','muted');
   cb.onchange=async()=>{
    cb.disabled=true;st.textContent='';
