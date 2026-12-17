@@ -43,15 +43,18 @@ async function load(){
    sb.from('member_accounts').select('member_id').eq('user_id',u.id).maybeSingle()
   ]);
   let matches;
-  try{matches=await page(()=>sb.from('matches').select('id,game_id,mode,outcome,duration_min,progress').order('id'));}
-  catch(e){matches=await page(()=>sb.from('matches').select('id,game_id,mode,outcome').order('id'));}
+  try{matches=await page(()=>sb.from('matches').select('id,game_id,mode,outcome,played_on,duration_min,progress').order('id'));}
+  catch(e){
+   try{matches=await page(()=>sb.from('matches').select('id,game_id,mode,outcome,duration_min,progress').order('id'));}
+   catch(e2){matches=await page(()=>sb.from('matches').select('id,game_id,mode,outcome').order('id'));}
+  }
   const gj=await loadJson('games.json'),bg=(await loadJson('bgg-data.json'))||{};
   if(my!==run)return;
   const selfId=link&&link.data?String(link.data.member_id):null;
   const diff=new Map((Array.isArray(gj)?gj:[]).map(g=>[g.name,g.difficulty]));
   const gm=new Map(games.map(g=>[String(g.id),g.name])),mm=new Map(matches.map(m=>[String(m.id),m]));
   const cnt=new Map();res.forEach(r=>{const k=String(r.match_id);cnt.set(k,(cnt.get(k)||0)+1);});
-  const st=new Map(members.map(m=>[String(m.id),{m,n:0,w:0,xp:0}]));
+  const st=new Map(members.map(m=>[String(m.id),{m,n:0,w:0,xp:0,e:[]}]));
   res.forEach(r=>{
    const s=st.get(String(r.member_id)),m=mm.get(String(r.match_id));
    if(!s||!m)return;
@@ -59,6 +62,7 @@ async function load(){
    const win=comp?r.rank===1:m.outcome==='win';
    s.n++;if(win)s.w++;
    s.xp+=matchXp({comp,rank:r.rank,n,win,dur:m.duration_min||null,prog:m.progress==null?null:Number(m.progress),diff:diff.get(name),bgg:bg[name]});
+   s.e.push({id:String(m.id),date:m.played_on||null,comp,win,gameId:String(m.game_id),dur:m.duration_min||null,diff:diff.get(name)||null});
   });
   const rows=[...st.values()].sort((a,b)=>b.xp-a.xp||b.n-a.n||a.m.name.localeCompare(b.m.name,'hr'));
   root.replaceChildren();
@@ -73,6 +77,7 @@ async function load(){
    const nm=el('strong',(i+1)+'. '+s.m.name+(own?' (ti)':''));nm.style.fontSize='1.05rem';
    const tr=el('div',t.icon+' '+t.name);tr.style.cssText='color:'+t.color+';font-size:.9rem;margin-top:2px';
    left.append(nm,tr);
+   if(window.DKBadges){try{const bl=window.DKBadges.compactEl(window.DKBadges.compute(s.e));if(bl)left.append(bl);}catch(e){console.warn('Značke:',e);}}
    const right=el('div');right.style.textAlign='right';
    const xp=el('strong',fmt(s.xp)+' XP');xp.style.fontSize='1.05rem';
    const sub=el('div',s.n+' '+(s.n===1?'partija':'partija')+' · '+(s.n?Math.round(s.w/s.n*100)+' % pobjeda':'nema pobjeda'),'muted');
