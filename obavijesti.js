@@ -11,21 +11,31 @@ async function load(){
  try{
   const clan=new URLSearchParams(location.search).get('clan');
   const link=await sb.from('member_accounts').select('member_id').eq('user_id',u.id).maybeSingle();
-  if(link.error||!link.data||my!==run)return;
-  if(clan&&String(clan)!==String(link.data.member_id))return;
-  const {data,error}=await sb.rpc('get_notify_events');
-  if(error||my!==run)return;
+  if(link.error||my!==run)return;
+  const linked=!!link.data;
+  if(clan&&(!linked||String(clan)!==String(link.data.member_id)))return;
+  let on=true;
+  if(linked){
+   const {data,error}=await sb.rpc('get_notify_events');
+   if(error||my!==run)return;
+   on=data!==false;
+  }else{
+   const {data,error}=await sb.auth.getUser();
+   if(error||my!==run)return;
+   const md=data&&data.user&&data.user.user_metadata;
+   on=!(md&&md.notify_events===false);
+  }
   const sec=el('section',null,'stats-box');
   sec.append(el('h2','Obavijesti'));
   const lab=el('label','');lab.style.cssText='display:flex;gap:10px;align-items:center;cursor:pointer';
-  const cb=document.createElement('input');cb.type='checkbox';cb.checked=data!==false;
+  const cb=document.createElement('input');cb.type='checkbox';cb.checked=on;
   lab.append(cb,el('span','Šalji mi e-mail kad se objavi novi termin'));
   const st=el('p','','muted');
   cb.onchange=async()=>{
    cb.disabled=true;st.textContent='';
-   const {error:e2}=await sb.rpc('set_notify_events',{p_on:cb.checked});
+   const res=linked?await sb.rpc('set_notify_events',{p_on:cb.checked}):await sb.auth.updateUser({data:{notify_events:cb.checked}});
    cb.disabled=false;
-   if(e2){cb.checked=!cb.checked;st.textContent='Spremanje nije uspjelo.';}else st.textContent='Spremljeno.';
+   if(res.error){cb.checked=!cb.checked;st.textContent='Spremanje nije uspjelo.';}else st.textContent='Spremljeno.';
   };
   sec.append(lab,st);box.append(sec);
  }catch(e){console.warn(e);}
