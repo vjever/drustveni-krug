@@ -6,6 +6,8 @@ const sv=(t,a,x)=>{const n=document.createElementNS(NS,t);for(const k in a)n.set
 const INK='#e9e5ff',MUTE='#aab5d4',GRID='rgba(255,255,255,.14)',ACC='#a78bfa',WIN='#34d399',OTH='#fb923c',OTHW='#fde047';
 const pct=x=>Math.round(x)+' %';
 const fmtN=v=>v.toLocaleString('hr-HR',{maximumFractionDigits:2});
+const POS=['Fair play','Dobar učitelj pravila','Strpljiv','Duša društva','Taktičar'];
+const NEG=['Cry baby','Predugo razmišlja','Svađalac','Kingmaker','Pravila-lawyer'];
 const DIFFW={'Lagano':0.8,'Srednje':1,'Zahtjevno':1.25};
 function matchXp(e){
  const b=e.bgg,mins=e.dur||(b?(b.min+b.max)/2:120);
@@ -68,6 +70,75 @@ function expCard(entries){
  box.append(track);
  return box;
 }
+async function receivedBox(sb,viewId,own){
+ const {data,error}=await sb.rpc('member_notes',{p_member:String(viewId)});
+ if(error)return null;
+ const box=el('section',null,'stats-box');
+ box.append(el('h2',own?'Što drugi kažu o tebi':'Dojmovi suigrača'));
+ const rows=data||[];
+ if(!rows.length){box.append(el('p','Još nema oznaka ni komentara.','muted'));return box;}
+ const cnt=new Map();
+ rows.forEach(r=>{if(r.tag)cnt.set(r.tag,(cnt.get(r.tag)||0)+1);});
+ const chips=el('div');chips.style.cssText='display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 14px';
+ [...cnt.entries()].sort((a,b)=>b[1]-a[1]).forEach(([t,n])=>{
+  const pos=POS.includes(t),c=el('span',t+' × '+n);
+  c.style.cssText='padding:6px 12px;border-radius:999px;font-size:.9rem;font-weight:600;border:1px solid '+(pos?WIN:OTH)+';background:'+(pos?'rgba(52,211,153,.15)':'rgba(251,146,60,.15)');
+  chips.append(c);
+ });
+ box.append(chips);
+ const cm=rows.filter(r=>r.comment).slice(0,15);
+ if(cm.length){
+  const list=el('div');
+  cm.forEach(r=>list.append(el('p','„'+r.comment+'” · '+window.DK.date(String(r.created_at).slice(0,10)),'muted')));
+  box.append(el('h3','Komentari'),list);
+ }
+ box.append(el('p','Oznake i komentari su anonimni i vide ih samo prijavljeni članovi.','muted'));
+ return box;
+}
+function notesPanel(sb,entries,members,mid){
+ const box=el('section',null,'stats-box');
+ box.append(el('h2','Ocijeni suigrače'),el('p','Nakon partije možeš ostaviti oznaku i/ili komentar o suigračima (komentar može biti i šala). Ocjene su anonimne, vide ih samo prijavljeni članovi, a možeš ih kasnije promijeniti ili obrisati (ostavi prazno).','muted'));
+ const names=new Map(members.map(m=>[String(m.id),m.name]));
+ entries.slice(0,10).forEach(e=>{
+  const others=(e.players||[]).filter(p=>String(p)!==String(mid));
+  if(!others.length)return;
+  const d=document.createElement('details');d.style.margin='8px 0';
+  d.append(el('summary',window.DK.date(e.date)+' · '+e.game));
+  const body=el('div');d.append(body);
+  let loaded=false;
+  d.addEventListener('toggle',async()=>{
+   if(!d.open||loaded)return;
+   loaded=true;
+   body.append(el('p','Učitavanje…','muted'));
+   const {data,error}=await sb.rpc('my_match_notes',{p_match_id:String(e.id)});
+   body.replaceChildren();
+   if(error){body.append(el('p','Ocjene trenutno nisu dostupne. Administrator treba pokrenuti ocjene-suigraca.sql u Supabaseu.','stats-error'));return;}
+   const mine=new Map((data||[]).map(r=>[String(r.target_member),r]));
+   others.forEach(pid=>{
+    const prev=mine.get(String(pid))||{};
+    const row=el('div');row.style.cssText='display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0';
+    const nm=el('strong',names.get(String(pid))||'Član');nm.style.minWidth='110px';
+    const sel=document.createElement('select');sel.setAttribute('aria-label','Oznaka za '+nm.textContent);
+    sel.append(new Option('— bez oznake —',''));
+    const gp=document.createElement('optgroup');gp.label='Pozitivne';POS.forEach(t=>gp.append(new Option(t,t)));
+    const gn=document.createElement('optgroup');gn.label='Negativne';NEG.forEach(t=>gn.append(new Option(t,t)));
+    sel.append(gp,gn);sel.value=prev.tag||'';
+    const inp=document.createElement('input');inp.maxLength=300;inp.placeholder='Komentar (neobavezno)';inp.value=prev.comment||'';inp.style.cssText='flex:1;min-width:180px';
+    const btn=el('button','Spremi');btn.type='button';btn.className='btn secondary';
+    const st=el('span','','muted');
+    btn.onclick=async()=>{
+     btn.disabled=true;st.textContent='';
+     const {error:err}=await sb.rpc('save_match_note',{p_match_id:String(e.id),p_target:String(pid),p_tag:sel.value||null,p_comment:inp.value||null});
+     btn.disabled=false;
+     st.textContent=err?'Greška: '+(err.message||err):'Spremljeno.';
+    };
+    row.append(nm,sel,inp,btn,st);body.append(row);
+   });
+  });
+  box.append(d);
+ });
+ return box;
+}
 async function page(build){const out=[];for(let o=0;;o+=500){const {data,error}=await build().range(o,o+499);if(error)throw error;out.push(...data);if(data.length<500)return out;}}
 async function byIds(sb,table,col,ids,sel,orders){const out=[];for(let i=0;i<ids.length;i+=50){const part=ids.slice(i,i+50);out.push(...await page(()=>orders.reduce((q,c)=>q.order(c),sb.from(table).select(sel).in(col,part))));}return out;}
 async function entriesFor(sb,mid,games){
@@ -77,15 +148,14 @@ async function entriesFor(sb,mid,games){
  let matches;
  try{matches=await byIds(sb,'matches','id',[...myRes.keys()],'id,game_id,played_on,mode,outcome,duration_min,progress',['id']);}
  catch(e){matches=await byIds(sb,'matches','id',[...myRes.keys()],'id,game_id,played_on,mode,outcome',['id']);}
- const compIds=matches.filter(m=>m.mode==='competitive').map(m=>m.id);
- const others=await byIds(sb,'match_results','match_id',compIds,'match_id,member_id',['match_id','member_id']);
- const gm=new Map(games.map(g=>[g.id,g])),size=new Map();
- others.forEach(r=>size.set(r.match_id,(size.get(r.match_id)||0)+1));
+ const others=await byIds(sb,'match_results','match_id',matches.map(m=>m.id),'match_id,member_id',['match_id','member_id']);
+ const gm=new Map(games.map(g=>[g.id,g])),parts=new Map();
+ others.forEach(r=>{if(!parts.has(r.match_id))parts.set(r.match_id,[]);parts.get(r.match_id).push(r.member_id);});
  return matches.map(m=>{
-  const r=myRes.get(m.id),g=gm.get(m.game_id),comp=m.mode==='competitive',n=size.get(m.id)||0;
+  const r=myRes.get(m.id),g=gm.get(m.game_id),comp=m.mode==='competitive',pl=parts.get(m.id)||[],n=comp?pl.length:0;
   const win=comp?r.rank===1:m.outcome==='win';
   const score=comp?(n>1&&r.rank?(n-r.rank)/(n-1)*100:(win?100:0)):(win?100:0);
-  const e={date:m.played_on,game:g?g.name:'Nepoznata igra',cat:(g&&g.category)||'Ostalo',comp,rank:r.rank,n,win,score,dur:m.duration_min||null,prog:m.progress==null?null:Number(m.progress),diff:g?dm.get(g.name):undefined,bgg:g?bg[g.name]:undefined};
+  const e={id:m.id,players:pl,date:m.played_on,game:g?g.name:'Nepoznata igra',cat:(g&&g.category)||'Ostalo',comp,rank:r.rank,n,win,score,dur:m.duration_min||null,prog:m.progress==null?null:Number(m.progress),diff:g?dm.get(g.name):undefined,bgg:g?bg[g.name]:undefined};
   e.xp=matchXp(e);
   return e;
  }).sort((a,b)=>b.date.localeCompare(a.date));
@@ -191,6 +261,7 @@ async function load(){
   box1.append(el('p','Odigrano partija: '+total+' · Pobjeda: '+wins+' · Postotak pobjeda: '+pct(wins/total*100)),el('p','Natjecateljske: '+comp.length+' (pobjeda '+comp.filter(e=>e.win).length+') · Kooperativne: '+coop.length+' (pobjeda '+coop.filter(e=>e.win).length+')','muted'));
   root.append(box1);
   root.append(expCard(entries));
+  if(u){const rb=await receivedBox(sb,mid,own);if(my!==run)return;if(rb)root.append(rb);}
   const catNames=[...new Set(games.map(g=>g.category).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'hr'));
   const cats=catStats(entries,catNames);
   const boxC=el('section',null,'stats-box');
@@ -238,6 +309,7 @@ async function load(){
   const box4=el('section',null,'stats-box');
   box4.append(el('h2','Posljednje partije'),window.DK.table(['Datum','Igra','Ishod','XP'],entries.slice(0,10).map(e=>[window.DK.date(e.date),e.game,e.comp?(e.rank?e.rank+'. mjesto od '+e.n:'—'):(e.win?'Zajednička pobjeda':'Zajednički poraz'),fmtN(e.xp)])));
   root.append(box4);
+  if(own&&u)root.append(notesPanel(sb,entries,members,mid));
  }catch(e){
   if(my!==run)return;
   root.replaceChildren(el('p','Profil se nije mogao učitati: '+(e.message||e)+' Ako se ovo ponavlja, administrator treba pokrenuti povezivanje-clanova.sql u Supabaseu.','stats-error'));
