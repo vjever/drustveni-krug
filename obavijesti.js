@@ -27,10 +27,11 @@ async function load(){
   }
   const sec=el('section',null,'stats-box');
   sec.append(el('h2','Obavijesti'));
-  const lab=el('label','');lab.style.cssText='display:flex;gap:10px;align-items:center;cursor:pointer';
-  const cb=document.createElement('input');cb.type='checkbox';cb.checked=on;
-  lab.append(cb,el('span','Šalji mi e-mail kad se objavi novi termin'));
-  const st=el('p','','muted');
+  const lab=el('label','');lab.style.cssText='display:flex;flex-direction:row;justify-content:flex-start;gap:10px;align-items:center;width:auto;margin:0;cursor:pointer';
+  const cb=document.createElement('input');cb.type='checkbox';cb.checked=on;cb.style.cssText='width:18px;height:18px;flex:none;margin:0;padding:0';
+  const tx=el('span','Šalji mi e-mail kad se objavi novi termin');tx.style.cssText='margin:0;flex:0 1 auto';
+  lab.append(cb,tx);
+  const st=el('p','','muted');st.style.marginTop='10px';
   cb.onchange=async()=>{
    cb.disabled=true;st.textContent='';
    const res=linked?await sb.rpc('set_notify_events',{p_on:cb.checked}):await sb.auth.updateUser({data:{notify_events:cb.checked}});
