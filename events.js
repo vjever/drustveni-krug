@@ -50,6 +50,7 @@
   let votes={},myVotes={};
   const loadVotes=async()=>{try{const v={};(await rpc('event_vote_counts')).forEach(r=>{(v[r.event_id]=v[r.event_id]||[]).push(r)});votes=v}catch(e){console.warn('Glasanje nedostupno:',e)}};
   const loadMyVotes=async()=>{try{const s=window.dkSb;if(!s||!window.DKUser){myVotes={};return;}const {data:rows,error}=await s.rpc('my_event_votes');if(error)throw error;const m={};(rows||[]).forEach(r=>{m[r.event_id]=r.game_id});myVotes=m;}catch(e){myVotes={};}};
+  const reloadVotes=async()=>{await loadVotes();await loadMyVotes();};
   await loadVotes();
   const gl=n=>n+' '+(n%10===1&&n%100!==11?'glas':(n%10>=2&&n%10<=4&&(n%100<10||n%100>=20)?'glasa':'glasova'));
   const VERR={VOTING_CLOSED:'Glasanje je zatvoreno.',NOT_SIGNED:'Glasati mogu samo osobe prijavljene na ovaj događaj.',NOT_LOGGED_IN:'Prijavi se za glasanje.',EVENT_PAST:'Događaj je već prošao.',NO_OPTION:'Ta igra nije u ponudi.'};
@@ -141,7 +142,7 @@
        const b=el('button',mine===o.game_id?'✓ Tvoj glas':'Glasaj');b.type='button';b.className='btn'+(mine===o.game_id?'':' secondary');b.disabled=!signed;
        b.onclick=async()=>{
         b.disabled=true;
-        try{const {error}=await window.dkSb.rpc('vote_for_game',{p_event_id:String(event.id),p_game_id:o.game_id});if(error)throw error;await loadVotes();await loadMyVotes();renderVote();}
+        try{const {error}=await window.dkSb.rpc('vote_for_game',{p_event_id:String(event.id),p_game_id:o.game_id});if(error)throw error;await reloadVotes();renderVote();}
         catch(e){b.disabled=false;vbox.append(Object.assign(el('p',voteErr(e.message)),{className:'su-msg su-err'}));}
        };
        top.append(b);
@@ -165,7 +166,7 @@
      const o=document.createElement('div');
      b.onclick=async()=>{
       try{const ok=await rpc('cancel_signup',{p_token:inp.value.trim()});
-       if(ok){const s=store.get();delete s[event.id];store.set(s);await loadCounts();await loadNames();render();}
+       if(ok){const s=store.get();delete s[event.id];store.set(s);await loadCounts();await loadNames();await reloadVotes();render();}
        else{o.className='su-msg su-err';o.textContent='Kod nije pronađen.'}}
       catch{o.className='su-msg su-err';o.textContent='Otkazivanje nije uspjelo.'}
      };
@@ -195,7 +196,7 @@
          if(!ok)throw new Error('Prijava nije pronađena.');
          mySign.delete(String(event.id));
          const s=store.get();delete s[event.id];store.set(s);
-         await dropCloud(event.id);await loadCounts();await loadNames();render();
+         await dropCloud(event.id);await loadCounts();await loadNames();await reloadVotes();render();
         }catch(e){cancel.disabled=false;m1.append(el('p','Otkazivanje nije uspjelo. Pokušaj ponovno.'));}
        };
        act.append(cancel);box.append(act);
@@ -220,7 +221,7 @@
        cancel.onclick=async()=>{
         if(!confirm('Otkazati prijavu?'))return;
         cancel.disabled=true;
-        try{await rpc('cancel_signup',{p_token:mine.token});const s=store.get();delete s[event.id];store.set(s);await dropCloud(event.id);await loadCounts();await loadNames();render();}
+        try{await rpc('cancel_signup',{p_token:mine.token});const s=store.get();delete s[event.id];store.set(s);await dropCloud(event.id);await loadCounts();await loadNames();await reloadVotes();render();}
         catch(e){cancel.disabled=false;msg.append(el('p','Otkazivanje nije uspjelo.'))}
        };
        act.append(cancel);box.append(act);
