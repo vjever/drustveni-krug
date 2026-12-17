@@ -6,8 +6,8 @@ const sv=(t,a,x)=>{const n=document.createElementNS(NS,t);for(const k in a)n.set
 const INK='#e9e5ff',MUTE='#aab5d4',GRID='rgba(255,255,255,.14)',ACC='#a78bfa',WIN='#34d399',OTH='#fb923c',OTHW='#fde047';
 const pct=x=>Math.round(x)+' %';
 const fmtN=v=>v.toLocaleString('hr-HR',{maximumFractionDigits:2});
-const POS=['Fair play','Dobar učitelj pravila','Strpljiv','Duša društva','Taktičar'];
-const NEG=['Cry baby','Predugo razmišlja','Svađalac','Kingmaker','Pravila-lawyer'];
+const POS=['Fair play','Dobar učitelj pravila','Strpljiv','Duša društva','Taktičar','Dobar gubitnik','Skromni pobjednik','Diplomat','Majstor blefa','Brzi potezi','Domaćin','Mozak operacije'];
+const NEG=['Cry baby','Predugo razmišlja','Svađalac','Kingmaker','Pravila-lawyer','Juda','Nije ga briga','Pametuje','Mobitel u ruci','Mijenja potez','Drama queen','Uvijek kasni','Pobjeda po svaku cijenu'];
 const DIFFW={'Lagano':0.8,'Srednje':1,'Zahtjevno':1.25};
 function matchXp(e){
  const b=e.bgg,mins=e.dur||(b?(b.min+b.max)/2:120);
