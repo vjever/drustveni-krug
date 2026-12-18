@@ -43,15 +43,36 @@ root.append(box);
  try{
   const base=String(window.SUPABASE_URL||'').trim().replace(/\/+$/,''),key=String(window.SUPABASE_PUBLISHABLE_KEY||'').trim();
   if(!base||!key||base.includes('PASTE_')||key.includes('PASTE_'))return;
-  const get=async sel=>{const r=await fetch(base+'/rest/v1/donors?select='+sel+'&order=donated_on.desc,created_at.desc&limit=1000',{headers:{apikey:key,Accept:'application/json'},cache:'no-store',signal:AbortSignal.timeout(15000)});return r.ok?r.json():null;};
+  const get=async path=>{try{const r=await fetch(base+'/rest/v1/'+path,{headers:{apikey:key,Accept:'application/json'},cache:'no-store',signal:AbortSignal.timeout(15000)});return r.ok?await r.json():null;}catch(e){return null;}};
+  const getD=sel=>get('donors?select='+sel+'&order=donated_on.desc,created_at.desc&limit=1000');
   let d=null;
-  for(const sel of ['name,kind,amount,item,member_id,full_name,donated_on','name,kind,amount,item,member_id,donated_on','name,kind,amount,item,donated_on']){d=await get(sel);if(d)break;}
+  for(const sel of ['name,kind,amount,item,member_id,full_name,donated_on','name,kind,amount,item,member_id,donated_on','name,kind,amount,item,donated_on']){d=await getD(sel);if(d)break;}
   if(!d){
-   const o=await get('name,note,donated_on');
-   if(!Array.isArray(o))return;
-   d=o.map(x=>{const m=String(x.note||'').match(/(\d+(?:[.,]\d+)?)\s*(?:€|eur)/i);return m?{name:x.name,kind:'money',amount:parseFloat(m[1].replace(',','.')),donated_on:x.donated_on}:{name:x.name,kind:'item',item:x.note,donated_on:x.donated_on};});
+   const o=await getD('name,note,donated_on');
+   d=Array.isArray(o)?o.map(x=>{const m=String(x.note||'').match(/(\d+(?:[.,]\d+)?)\s*(?:€|eur)/i);return m?{name:x.name,kind:'money',amount:parseFloat(m[1].replace(',','.')),donated_on:x.donated_on}:{name:x.name,kind:'item',item:x.note,donated_on:x.donated_on};}):[];
   }
-  if(!Array.isArray(d)||!d.length)return;
+  if(!Array.isArray(d))d=[];
+  const goals=await get('donation_goals?select=id,title,target_amount,starts_on&active=eq.true&order=created_at.asc');
+  if(Array.isArray(goals)&&goals.length){
+   const gs=el('section',null,'panel');
+   gs.append(el('h2','Cilj prikupljanja'));
+   goals.forEach(g=>{
+    const target=Number(g.target_amount)||0;
+    const raised=Math.round(d.filter(x=>x.kind==='money'&&String(x.donated_on)>=String(g.starts_on)).reduce((s,x)=>s+(Number(x.amount)||0),0)*100)/100;
+    const pct=target>0?Math.min(100,Math.round(raised/target*100)):0;
+    const wrap=el('div');wrap.style.margin='12px 0';
+    const top=el('div');top.style.cssText='display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap';
+    top.append(el('strong',g.title),el('span',eurS(raised)+' od '+eurS(target),'muted'));
+    const bar=el('div');bar.style.cssText='height:10px;border-radius:6px;background:rgba(255,255,255,.12);margin-top:8px;overflow:hidden';
+    bar.setAttribute('role','progressbar');bar.setAttribute('aria-valuemin','0');bar.setAttribute('aria-valuemax','100');bar.setAttribute('aria-valuenow',String(pct));bar.setAttribute('aria-label','Napredak cilja: '+g.title);
+    const fill=el('i');fill.style.cssText='display:block;height:100%;background:#a78bfa;width:'+pct+'%';
+    bar.append(fill);
+    const note=el('p',raised>=target?'Cilj postignut! Hvala svima koji su pridonijeli. 🎉':'Još '+eurS(Math.round((target-raised)*100)/100)+' do cilja ('+pct+' %).','muted');
+    wrap.append(top,bar,note);gs.append(wrap);
+   });
+   root.append(gs);
+  }
+  if(!d.length)return;
   const map=new Map();
   d.forEach(x=>{
    const nm=String(x.name||'').trim();if(!nm)return;

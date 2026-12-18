@@ -16,16 +16,53 @@ function open(){
 const iso=()=>new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
 const fd=d=>String(d).slice(8,10)+'.'+String(d).slice(5,7)+'.'+String(d).slice(0,4)+'.';
 const eurF=v=>Number(v).toLocaleString('hr-HR',{minimumFractionDigits:2,maximumFractionDigits:2})+' €';
-let editId=null,members=[];
+let editId=null,members=[],goals=[],goalsErr=null;
 async function load(){
  s.replaceChildren(mk('h2','Donori'),mk('p','Učitavam…','muted'));
- const [r,m]=await Promise.all([
+ const [r,m,gr]=await Promise.all([
   db.from('donors').select('*').order('donated_on',{ascending:false}).order('created_at',{ascending:false}),
-  db.from('members').select('id,name').order('name')
+  db.from('members').select('id,name').order('name'),
+  db.from('donation_goals').select('*').order('created_at',{ascending:true})
  ]);
  members=m.error?[]:(m.data||[]);
+ goals=gr.error?[]:(gr.data||[]);
+ goalsErr=gr.error?gr.error.message:null;
  if(r.error){s.replaceChildren(mk('h2','Donori'),mk('p','Donori nisu dostupni ('+r.error.message+'). Pokreni donori.sql, donori-vrste.sql, donori-clan.sql i donori-puno-ime.sql u Supabase SQL Editoru.','muted'));return;}
  render(r.data||[]);
+}
+function renderGoals(rows){
+ const wrap=mk('div');
+ wrap.append(mk('h3','Cilj prikupljanja'));
+ if(goalsErr){wrap.append(mk('p','Ciljevi nisu dostupni ('+goalsErr+'). Pokreni donori-ciljevi.sql u Supabase SQL Editoru.','stats-error'));return wrap;}
+ wrap.append(mk('p','Na stranici Doniraj prikazuje se traka napretka. Napredak je zbroj novca donacija od odabranog datuma. Predmeti se ne računaju.','muted'));
+ const f=document.createElement('form');
+ const lab=(t,i)=>{const l=mk('label',t);l.append(i);return l;};
+ const t=Object.assign(document.createElement('input'),{required:true,maxLength:120,placeholder:'npr. Wingspan'});
+ const a=Object.assign(document.createElement('input'),{type:'number',required:true,min:'1',max:'1000000',step:'0.01',placeholder:'npr. 60'});
+ a.inputMode='decimal';
+ const d=Object.assign(document.createElement('input'),{type:'date',required:true,value:iso()});
+ const b=mk('button','Dodaj cilj','btn');
+ f.append(lab('Naziv cilja (igra)',t),lab('Ciljni iznos (€)',a),lab('Donacije se broje od',d),b);
+ f.onsubmit=async e=>{
+  e.preventDefault();b.disabled=true;
+  const x=await db.from('donation_goals').insert({title:t.value.trim(),target_amount:Math.round(parseFloat(a.value)*100)/100,starts_on:d.value,active:true});
+  if(x.error){message('Nije spremljeno: '+x.error.message,'error');b.disabled=false;return;}
+  message('Cilj dodan.');load();
+ };
+ wrap.append(f);
+ if(!goals.length)wrap.append(mk('p','Još nema ciljeva.','muted'));
+ goals.forEach(g=>{
+  const raised=Math.round(rows.filter(r=>r.kind==='money'&&String(r.donated_on)>=String(g.starts_on)).reduce((sum,r)=>sum+(Number(r.amount)||0),0)*100)/100;
+  const row=mk('div',null,'item');
+  row.append(mk('div',g.title+' · '+eurF(raised)+' / '+eurF(g.target_amount)+' · od '+fd(g.starts_on)+(g.active?'':' · neaktivno')));
+  const act=mk('div');
+  const tg=mk('button',g.active?'Sakrij':'Prikaži','btn secondary');tg.type='button';
+  tg.onclick=async()=>{const x=await db.from('donation_goals').update({active:!g.active}).eq('id',g.id);if(x.error)message(x.error.message,'error');else load();};
+  const del=mk('button','Ukloni','btn danger');del.type='button';
+  del.onclick=async()=>{if(!confirm('Ukloniti cilj „'+g.title+'”?'))return;const x=await db.from('donation_goals').delete().eq('id',g.id);if(x.error)message(x.error.message,'error');else{message('Cilj uklonjen.');load();}};
+  act.append(tg,del);row.append(act);wrap.append(row);
+ });
+ return wrap;
 }
 function render(rows){
  s.replaceChildren(mk('h2','Donori'),mk('p','Imena se javno prikazuju na stranici Doniraj. Upiši samo osobe koje su pristale na objavu. Donacije iste osobe se zbrajaju (novac), a na stranici se sortira po ukupnom iznosu. Prva tri donatora po novcu koji su članovi dobivaju značku Top donor.','muted'));
@@ -74,6 +111,7 @@ function render(rows){
   message(cur?'Donor ažuriran.':'Donor dodan.');editId=null;load();
  };
  s.append(form);
+ s.append(renderGoals(rows));
  s.append(mk('h3','Popis ('+rows.length+')'));
  if(!rows.length)s.append(mk('p','Još nema upisanih donora.','muted'));
  rows.forEach(w=>{
