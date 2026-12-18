@@ -7,6 +7,7 @@ const AMOUNTS=[5,10,20,50];
 const el=(t,x,c)=>{const n=document.createElement(t);if(x!=null)n.textContent=x;if(c)n.className=c;return n;};
 const fold=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\u0111/g,'d').replace(/\u0110/g,'Dj');
 const eur=v=>v.toLocaleString('hr-HR',{minimumFractionDigits:2,maximumFractionDigits:2})+' €';
+const eurS=v=>v.toLocaleString('hr-HR',{minimumFractionDigits:Number.isInteger(v)?0:2,maximumFractionDigits:2})+' €';
 const ibanFmt=IBAN.replace(/(.{4})/g,'$1 ').trim();
 function hub3(cents){
  const f=['HRVHUB30','EUR',String(cents).padStart(15,'0'),'','','',fold(NAME).slice(0,25),fold(ADDR).slice(0,25),fold(CITY).slice(0,27),IBAN,'HR99','','OTHR',fold(DESC).slice(0,35)];
@@ -42,19 +43,33 @@ root.append(box);
  try{
   const base=String(window.SUPABASE_URL||'').trim().replace(/\/+$/,''),key=String(window.SUPABASE_PUBLISHABLE_KEY||'').trim();
   if(!base||!key||base.includes('PASTE_')||key.includes('PASTE_'))return;
-  const r=await fetch(base+'/rest/v1/donors?select=name,note,donated_on&order=donated_on.desc,created_at.desc&limit=500',{headers:{apikey:key,Accept:'application/json'},cache:'no-store',signal:AbortSignal.timeout(15000)});
-  if(!r.ok)return;
-  const d=await r.json();
+  const get=async sel=>{const r=await fetch(base+'/rest/v1/donors?select='+sel+'&order=donated_on.desc,created_at.desc&limit=1000',{headers:{apikey:key,Accept:'application/json'},cache:'no-store',signal:AbortSignal.timeout(15000)});return r.ok?r.json():null;};
+  let d=await get('name,kind,amount,item,donated_on');
+  if(!d){
+   const o=await get('name,note,donated_on');
+   if(!Array.isArray(o))return;
+   d=o.map(x=>{const m=String(x.note||'').match(/(\d+(?:[.,]\d+)?)\s*(?:€|eur)/i);return m?{name:x.name,kind:'money',amount:parseFloat(m[1].replace(',','.')),donated_on:x.donated_on}:{name:x.name,kind:'item',item:x.note,donated_on:x.donated_on};});
+  }
   if(!Array.isArray(d)||!d.length)return;
-  const amt=x=>{const m=String(x.note||'').match(/(\d+(?:[.,]\d+)?)\s*(?:€|eur)/i);return m?parseFloat(m[1].replace(',','.')):0;};
-  d.sort((a,b)=>amt(b)-amt(a)||String(b.donated_on).localeCompare(String(a.donated_on)));
+  const map=new Map();
+  d.forEach(x=>{
+   const nm=String(x.name||'').trim();if(!nm)return;
+   const k=nm.toLowerCase();
+   let g=map.get(k);
+   if(!g){g={name:nm,sum:0,items:[],last:''};map.set(k,g);}
+   if(x.kind==='money')g.sum=Math.round((g.sum+(Number(x.amount)||0))*100)/100;
+   else if(x.item&&!g.items.includes(x.item))g.items.push(x.item);
+   if(String(x.donated_on)>g.last)g.last=String(x.donated_on);
+  });
+  const list=[...map.values()].sort((a,b)=>b.sum-a.sum||b.last.localeCompare(a.last));
   const sec=el('section',null,'panel');
   sec.append(el('h2','Hvala našim donatorima'),el('p','Zahvaljujemo svima koji podržavaju rad udruge.','muted'));
   const ul=el('ul');ul.style.cssText='list-style:none;margin:12px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px';
-  d.forEach(x=>{
+  list.forEach(g=>{
    const li=el('li');li.style.cssText='padding:10px 14px;border-radius:12px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);overflow-wrap:anywhere';
-   li.append(el('strong',x.name));
-   if(x.note){const n=el('div',x.note,'muted');n.style.fontSize='.85rem';li.append(n);}
+   li.append(el('strong',g.name));
+   if(g.sum>0){const n=el('div',eurS(g.sum),'muted');n.style.fontSize='.9rem';li.append(n);}
+   if(g.items.length){const n=el('div','Donirao: '+g.items.join(', '),'muted');n.style.fontSize='.85rem';li.append(n);}
    ul.append(li);
   });
   sec.append(ul);root.append(sec);

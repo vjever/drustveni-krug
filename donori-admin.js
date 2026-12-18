@@ -15,27 +15,40 @@ function open(){
 }
 const iso=()=>new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
 const fd=d=>String(d).slice(8,10)+'.'+String(d).slice(5,7)+'.'+String(d).slice(0,4)+'.';
+const eurF=v=>Number(v).toLocaleString('hr-HR',{minimumFractionDigits:2,maximumFractionDigits:2})+' €';
 let editId=null;
 async function load(){
  s.replaceChildren(mk('h2','Donori'),mk('p','Učitavam…','muted'));
  const r=await db.from('donors').select('*').order('donated_on',{ascending:false}).order('created_at',{ascending:false});
- if(r.error){s.replaceChildren(mk('h2','Donori'),mk('p','Donori nisu dostupni ('+r.error.message+'). Pokreni donori.sql u Supabase SQL Editoru.','muted'));return;}
+ if(r.error){s.replaceChildren(mk('h2','Donori'),mk('p','Donori nisu dostupni ('+r.error.message+'). Pokreni donori.sql i donori-vrste.sql u Supabase SQL Editoru.','muted'));return;}
  render(r.data||[]);
 }
 function render(rows){
- s.replaceChildren(mk('h2','Donori'),mk('p','Imena se javno prikazuju na stranici Doniraj. Upiši samo osobe koje su pristale na objavu. Napomena je neobavezna (npr. naziv donirane igre).','muted'));
+ s.replaceChildren(mk('h2','Donori'),mk('p','Imena se javno prikazuju na stranici Doniraj. Upiši samo osobe koje su pristale na objavu. Donacije istog imena se zbrajaju (novac), a na stranici se sortira po ukupnom iznosu.','muted'));
+ if(rows.length&&rows.some(x=>!x.kind)){s.append(mk('p','Pokreni donori-vrste.sql u Supabase SQL Editoru da bi novac i predmeti radili.','stats-error'));}
  const cur=rows.find(x=>x.id===editId)||null;
  const form=document.createElement('form');
  const lab=(t,i)=>{const l=mk('label',t);l.append(i);return l;};
+ const dl=document.createElement('datalist');dl.id='donor-names';
+ [...new Set(rows.map(x=>x.name))].forEach(n=>{const o=document.createElement('option');o.value=n;dl.append(o);});
  const nm=Object.assign(document.createElement('input'),{required:true,maxLength:80,placeholder:'Ime ili naziv donora',value:cur?cur.name:''});
- const nt=Object.assign(document.createElement('input'),{maxLength:200,placeholder:'npr. donirao igru Wingspan',value:cur&&cur.note?cur.note:''});
+ nm.setAttribute('list','donor-names');
+ const kind=document.createElement('select');kind.append(new Option('Novac','money'),new Option('Predmet','item'));kind.value=cur&&cur.kind==='item'?'item':'money';
+ const am=Object.assign(document.createElement('input'),{type:'number',min:'0.01',max:'1000000',step:'0.01',placeholder:'npr. 20,00',value:cur&&cur.kind==='money'&&cur.amount!=null?String(cur.amount):''});
+ am.inputMode='decimal';
+ const it=Object.assign(document.createElement('input'),{maxLength:200,placeholder:'npr. igra Wingspan',value:cur&&cur.kind==='item'&&cur.item?cur.item:''});
  const dt=Object.assign(document.createElement('input'),{type:'date',required:true,value:cur?String(cur.donated_on).slice(0,10):iso()});
+ const lAm=lab('Iznos (€)',am),lIt=lab('Predmet (što se donira)',it);
+ const sync=()=>{const m=kind.value==='money';lAm.style.display=m?'':'none';lIt.style.display=m?'none':'';am.required=m;it.required=!m;};
+ kind.onchange=sync;sync();
  const save=mk('button',cur?'Spremi promjene':'Dodaj donora','btn');
- form.append(lab('Ime',nm),lab('Napomena (neobavezno)',nt),lab('Datum',dt),save);
+ form.append(dl,lab('Ime',nm),lab('Vrsta donacije',kind),lAm,lIt,lab('Datum',dt),save);
  if(cur){const c=mk('button','Odustani','btn secondary');c.type='button';c.onclick=()=>{editId=null;render(rows);};form.append(c);}
  form.onsubmit=async e=>{
   e.preventDefault();save.disabled=true;
-  const payload={name:nm.value.trim(),note:nt.value.trim()||null,donated_on:dt.value};
+  const money=kind.value==='money';
+  const payload={name:nm.value.trim(),kind:kind.value,amount:money?Math.round(parseFloat(am.value)*100)/100:null,item:money?null:it.value.trim(),note:null,donated_on:dt.value};
+  if(money&&!(payload.amount>0)){message('Upiši iznos veći od 0.','error');save.disabled=false;return;}
   const q=cur?db.from('donors').update(payload).eq('id',cur.id):db.from('donors').insert(payload);
   const x=await q;
   if(x.error){message('Nije spremljeno: '+x.error.message,'error');save.disabled=false;return;}
@@ -46,7 +59,8 @@ function render(rows){
  if(!rows.length)s.append(mk('p','Još nema upisanih donora.','muted'));
  rows.forEach(w=>{
   const row=mk('div',null,'item');
-  row.append(mk('div',w.name+(w.note?' · '+w.note:'')+' · '+fd(w.donated_on)));
+  const what=w.kind==='money'?eurF(w.amount):(w.kind==='item'?'Predmet: '+(w.item||''):(w.note||''));
+  row.append(mk('div',w.name+' · '+what+' · '+fd(w.donated_on)));
   const act=mk('div');
   const ed=mk('button','Uredi','btn secondary');ed.type='button';ed.onclick=()=>{editId=w.id;render(rows);window.scrollTo({top:0,behavior:'smooth'});};
   const del=mk('button','Ukloni','btn danger');del.type='button';
