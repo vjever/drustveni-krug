@@ -13,10 +13,11 @@ const FAM=[
  {k:'compN',icon:'⚔️',items:[[10,'Natjecatelj','Odigraj 10 natjecateljskih partija'],[25,'Veteran arene','Odigraj 25 natjecateljskih partija'],[50,'Gladijator','Odigraj 50 natjecateljskih partija'],[100,'Legenda arene','Odigraj 100 natjecateljskih partija']]},
  {k:'maxDur',icon:'⏳',items:[[180,'Maratonac','Odigraj partiju dugu barem 3 sata']]},
  {k:'hardW',icon:'🧠',items:[[5,'Hrabri strateg','Pobijedi u 5 partija zahtjevnih igara'],[25,'Majstor teških igara','Pobijedi u 25 partija zahtjevnih igara'],[50,'Veliki majstor','Pobijedi u 50 partija zahtjevnih igara'],[100,'Legenda strategije','Pobijedi u 100 partija zahtjevnih igara']]},
+ {k:'donor',icon:'🎁',items:[[1,'Donator','Podrži udrugu donacijom']]},
  {k:'topDonor',icon:'💜',items:[[1,'Top donor','Budi među 3 najveća donatora udruge']]}
 ];
 function stats(es){
- const s={n:0,games:0,w:0,days:0,streak:0,coopW:0,compN:0,maxDur:0,hardW:0,topDonor:0};
+ const s={n:0,games:0,w:0,days:0,streak:0,coopW:0,compN:0,maxDur:0,hardW:0,donor:0,topDonor:0};
  const g=new Set(),d=new Set();let cur=0;
  const arr=[...es].sort((a,b)=>String(a.date||'').localeCompare(String(b.date||''))||String(a.id).localeCompare(String(b.id)));
  arr.forEach(e=>{
@@ -29,6 +30,7 @@ function stats(es){
 }
 function compute(es,extra){
  const s=stats(es||[]);
+ s.donor=extra&&extra.donor?1:0;
  s.topDonor=extra&&extra.topDonor?1:0;
  return FAM.map(f=>({k:f.k,icon:f.icon,value:s[f.k]||0,items:f.items.map(([goal,name,desc],i)=>({goal,name,desc,lvl:i,earned:(s[f.k]||0)>=goal}))}));
 }
@@ -51,7 +53,7 @@ function card(f,i,value){
  const ds=el('span',i.desc,'muted');ds.style.fontSize='.85rem';
  tx.append(nm,ds);top.append(ic,tx);d.append(top);
  if(i.earned){const ok=el('div','✓ Osvojeno');ok.style.cssText='margin-top:8px;font-size:.85rem;color:'+c;d.append(ok);}
- else if(f.k==='topDonor'){const pr=el('div','Još nije osvojeno','muted');pr.style.cssText='margin-top:8px;font-size:.85rem';d.append(pr);}
+ else if(f.k==='topDonor'||f.k==='donor'){const pr=el('div','Još nije osvojeno','muted');pr.style.cssText='margin-top:8px;font-size:.85rem';d.append(pr);}
  else{
   const v=Math.min(value,i.goal);
   const bar=el('div');bar.style.cssText='height:6px;border-radius:4px;background:rgba(255,255,255,.12);margin-top:10px;overflow:hidden';
@@ -88,19 +90,21 @@ const box=document.getElementById('znacke');
 if(!box)return;
 async function page(build){const out=[];for(let o=0;;o+=500){const {data,error}=await build().range(o,o+499);if(error)throw error;out.push(...data);if(data.length<500)return out;}}
 async function loadJson(name){try{const r=await fetch(name,{cache:'no-store'});return await r.json();}catch(e){return null;}}
-async function isTopDonor(sb,mid){
+async function donorStatus(sb,mid){
  try{
   const r=await sb.from('donors').select('member_id,name,kind,amount');
-  if(r.error)return false;
+  if(r.error)return {donor:false,topDonor:false};
   const map=new Map();
+  let donor=false;
   (r.data||[]).forEach(x=>{
+   if(x.member_id!=null&&String(x.member_id)===String(mid))donor=true;
    if(x.kind!=='money')return;
    const k=x.member_id!=null?'m'+String(x.member_id):'n'+String(x.name||'').trim().toLowerCase();
    map.set(k,Math.round(((map.get(k)||0)+(Number(x.amount)||0))*100)/100);
   });
-  const top=[...map.entries()].sort((a,b)=>b[1]-a[1]).slice(0,3);
-  return top.some(([k,v])=>k==='m'+String(mid)&&v>0);
- }catch(e){return false;}
+  const top=[...map.entries()].filter(e=>e[1]>0).sort((a,b)=>b[1]-a[1]).slice(0,3);
+  return {donor,topDonor:top.some(([k])=>k==='m'+String(mid))};
+ }catch(e){return {donor:false,topDonor:false};}
 }
 let run=0;
 async function load(){
@@ -126,7 +130,7 @@ async function load(){
   const games=await page(()=>sb.from('games').select('id,name,difficulty').order('id'));
   const gd=new Map(games.map(g=>[String(g.id),g]));
   const bg=(await loadJson('bgg-data.json'))||{};
-  const topDonor=await isTopDonor(sb,mid);
+  const ds=await donorStatus(sb,mid);
   if(my!==run)return;
   const es=[];
   res.forEach(r=>{
@@ -134,7 +138,7 @@ async function load(){
    const comp=m.mode==='competitive',g=gd.get(String(m.game_id)),b=g?bg[g.name]:null;
    es.push({id:String(m.id),date:m.played_on||null,comp,win:comp?r.rank===1:m.outcome==='win',gameId:String(m.game_id),dur:m.duration_min||(b?(b.min+b.max)/2:null),diff:g?g.difficulty:null});
   });
-  box.replaceChildren(profileEl(compute(es,{topDonor})));
+  box.replaceChildren(profileEl(compute(es,ds)));
  }catch(e){console.warn('Značke:',e);}
 }
 let tries=0;
