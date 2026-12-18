@@ -44,7 +44,8 @@ root.append(box);
   const base=String(window.SUPABASE_URL||'').trim().replace(/\/+$/,''),key=String(window.SUPABASE_PUBLISHABLE_KEY||'').trim();
   if(!base||!key||base.includes('PASTE_')||key.includes('PASTE_'))return;
   const get=async sel=>{const r=await fetch(base+'/rest/v1/donors?select='+sel+'&order=donated_on.desc,created_at.desc&limit=1000',{headers:{apikey:key,Accept:'application/json'},cache:'no-store',signal:AbortSignal.timeout(15000)});return r.ok?r.json():null;};
-  let d=await get('name,kind,amount,item,donated_on');
+  let d=null;
+  for(const sel of ['name,kind,amount,item,member_id,donated_on','name,kind,amount,item,donated_on']){d=await get(sel);if(d)break;}
   if(!d){
    const o=await get('name,note,donated_on');
    if(!Array.isArray(o))return;
@@ -54,7 +55,7 @@ root.append(box);
   const map=new Map();
   d.forEach(x=>{
    const nm=String(x.name||'').trim();if(!nm)return;
-   const k=nm.toLowerCase();
+   const k=x.member_id!=null?'m'+String(x.member_id):'n'+nm.toLowerCase();
    let g=map.get(k);
    if(!g){g={name:nm,sum:0,items:[],last:''};map.set(k,g);}
    if(x.kind==='money')g.sum=Math.round((g.sum+(Number(x.amount)||0))*100)/100;
