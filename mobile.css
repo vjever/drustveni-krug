@@ -1,0 +1,26 @@
+/* Uski ekrani (mobiteli, Galaxy Z Fold sklopljen ~344px). Ne dira desktop. */
+@media(max-width:650px){
+.wrap{padding-left:14px;padding-right:14px}
+main{padding:24px 0}
+.nav{gap:8px;padding:8px 0}
+.logo-img{width:52px;height:52px;border-radius:12px;margin-right:10px}
+.nav .brand{font-size:1rem;line-height:1.2;min-width:0;overflow-wrap:anywhere}
+.nav>.brand{order:0!important}
+.nav>.theme-wrap{order:1!important;margin-left:0}
+.nav>.nav-toggle{order:2!important;flex:none}
+.nav>.acct{order:3!important;flex:none;max-width:100%}
+.nav>nav{order:4!important}
+.acct>.btn{padding:7px 12px;font-size:.85rem;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.acct-menu{left:0;right:auto;min-width:0;width:max-content;max-width:calc(100vw - 28px)}
+.theme-panel{position:fixed;left:14px;right:14px;top:72px;width:auto;max-height:calc(100vh - 90px)}
+h1{font-size:clamp(1.7rem,9vw,2.4rem);overflow-wrap:anywhere}
+h2{overflow-wrap:anywhere}
+.hero{padding:20px 0 30px}
+.panel,.card,.game{padding:16px}
+img,video,canvas,svg{max-width:100%}
+}
+@media(max-width:380px){
+.logo-img{width:44px;height:44px;margin-right:8px}
+.nav .brand{font-size:.92rem}
+.theme-btn,.nav-toggle{width:40px;height:40px}
+}
