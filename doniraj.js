@@ -45,7 +45,7 @@ root.append(box);
   if(!base||!key||base.includes('PASTE_')||key.includes('PASTE_'))return;
   const get=async sel=>{const r=await fetch(base+'/rest/v1/donors?select='+sel+'&order=donated_on.desc,created_at.desc&limit=1000',{headers:{apikey:key,Accept:'application/json'},cache:'no-store',signal:AbortSignal.timeout(15000)});return r.ok?r.json():null;};
   let d=null;
-  for(const sel of ['name,kind,amount,item,member_id,donated_on','name,kind,amount,item,donated_on']){d=await get(sel);if(d)break;}
+  for(const sel of ['name,kind,amount,item,member_id,full_name,donated_on','name,kind,amount,item,member_id,donated_on','name,kind,amount,item,donated_on']){d=await get(sel);if(d)break;}
   if(!d){
    const o=await get('name,note,donated_on');
    if(!Array.isArray(o))return;
@@ -57,7 +57,9 @@ root.append(box);
    const nm=String(x.name||'').trim();if(!nm)return;
    const k=x.member_id!=null?'m'+String(x.member_id):'n'+nm.toLowerCase();
    let g=map.get(k);
-   if(!g){g={name:nm,sum:0,items:[],last:''};map.set(k,g);}
+   if(!g){g={name:nm,full:'',sum:0,items:[],last:''};map.set(k,g);}
+   const fn=String(x.full_name||'').trim();
+   if(fn&&!g.full)g.full=fn;
    if(x.kind==='money')g.sum=Math.round((g.sum+(Number(x.amount)||0))*100)/100;
    else if(x.item&&!g.items.includes(x.item))g.items.push(x.item);
    if(String(x.donated_on)>g.last)g.last=String(x.donated_on);
@@ -68,7 +70,7 @@ root.append(box);
   const ul=el('ul');ul.style.cssText='list-style:none;margin:12px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px';
   list.forEach(g=>{
    const li=el('li');li.style.cssText='padding:10px 14px;border-radius:12px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);overflow-wrap:anywhere';
-   li.append(el('strong',g.name));
+   li.append(el('strong',g.full||g.name));
    if(g.sum>0){const n=el('div',eurS(g.sum),'muted');n.style.fontSize='.9rem';li.append(n);}
    if(g.items.length){const n=el('div','Donirao: '+g.items.join(', '),'muted');n.style.fontSize='.85rem';li.append(n);}
    ul.append(li);
