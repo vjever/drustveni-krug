@@ -46,6 +46,8 @@ root.append(box);
   if(!r.ok)return;
   const d=await r.json();
   if(!Array.isArray(d)||!d.length)return;
+  const amt=x=>{const m=String(x.note||'').match(/(\d+(?:[.,]\d+)?)\s*(?:€|eur)/i);return m?parseFloat(m[1].replace(',','.')):0;};
+  d.sort((a,b)=>amt(b)-amt(a)||String(b.donated_on).localeCompare(String(a.donated_on)));
   const sec=el('section',null,'panel');
   sec.append(el('h2','Hvala našim donatorima'),el('p','Zahvaljujemo svima koji podržavaju rad udruge.','muted'));
   const ul=el('ul');ul.style.cssText='list-style:none;margin:12px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px';
