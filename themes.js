@@ -6,8 +6,6 @@ const THEMES=[
  {id:'neutral',name:'Neutralna (siva)',sw:['#1d1d1f','#5f6670','#b4bac2'],g:0},
  {id:'tm',name:'Terraforming Mars',sw:['#1a0f0a','#c2501d','#f2a65a'],g:1},
  {id:'si',name:'Spirit Island',sw:['#0b1a14','#23895a','#8fd16a'],g:1},
- {id:'brass',name:'Brass: Birmingham',sw:['#1c1712','#96592a','#d9a65a'],g:1},
- {id:'tg',name:'Tainted Grail',sw:['#0f1214','#4a7a66','#a9b8c8'],g:1},
  {id:'ti',name:'Twilight Imperium',sw:['#05061a','#3a63e0','#f2c14e'],g:1}
 ];
 const KEY='dk_theme';
