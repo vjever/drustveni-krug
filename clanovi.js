@@ -30,18 +30,21 @@ const tierOf=xp=>{let t=TIERS[0];TIERS.forEach(x=>{if(xp>=x.min)t=x;});return t;
 async function page(build){const out=[];for(let o=0;;o+=500){const {data,error}=await build().range(o,o+499);if(error)throw error;out.push(...data);if(data.length<500)return out;}}
 async function loadJson(name){try{const r=await fetch(name,{cache:'no-store'});return await r.json();}catch(e){return null;}}
 async function donorSets(sb){
- const out={top:new Set(),donors:new Set()};
+ const out={top:new Set(),donors:new Set(),first:null};
  try{
-  const r=await sb.from('donors').select('member_id,name,kind,amount');
+  const r=await sb.from('donors').select('member_id,name,kind,amount,donated_on,created_at');
   if(r.error)return out;
   const map=new Map();
+  let first=null;
   (r.data||[]).forEach(x=>{
    if(x.member_id!=null)out.donors.add('m'+String(x.member_id));
+   if(!first||String(x.donated_on)+String(x.created_at||'')<String(first.donated_on)+String(first.created_at||''))first=x;
    if(x.kind!=='money')return;
    const k=x.member_id!=null?'m'+String(x.member_id):'n'+String(x.name||'').trim().toLowerCase();
    map.set(k,Math.round(((map.get(k)||0)+(Number(x.amount)||0))*100)/100);
   });
   [...map.entries()].filter(e=>e[1]>0).sort((a,b)=>b[1]-a[1]).slice(0,3).forEach(e=>out.top.add(e[0]));
+  if(first&&first.member_id!=null)out.first='m'+String(first.member_id);
   return out;
  }catch(e){return out;}
 }
@@ -95,7 +98,7 @@ async function load(){
    const nm=el('strong',(i+1)+'. '+s.m.name+(own?' (ti)':''));nm.style.fontSize='1.05rem';
    const tr=el('div',t.icon+' '+t.name);tr.style.cssText='color:'+t.color+';font-size:.9rem;margin-top:2px';
    left.append(nm,tr);
-   if(window.DKBadges){try{const key='m'+String(s.m.id);const bl=window.DKBadges.compactEl(window.DKBadges.compute(s.e,{donor:ds.donors.has(key),topDonor:ds.top.has(key)}));if(bl)left.append(bl);}catch(e){console.warn('Značke:',e);}}
+   if(window.DKBadges){try{const key='m'+String(s.m.id);const bl=window.DKBadges.compactEl(window.DKBadges.compute(s.e,{donor:ds.donors.has(key),topDonor:ds.top.has(key),firstDonor:ds.first===key}));if(bl)left.append(bl);}catch(e){console.warn('Značke:',e);}}
    const right=el('div');right.style.textAlign='right';
    const xp=el('strong',fmt(s.xp)+' XP');xp.style.fontSize='1.05rem';
    const sub=el('div',s.n+' '+(s.n===1?'partija':'partija')+' · '+(s.n?Math.round(s.w/s.n*100)+' % pobjeda':'nema pobjeda'),'muted');
