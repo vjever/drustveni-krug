@@ -38,6 +38,26 @@ go.onclick=()=>{
 inp.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();go.click();}});
 box.append(lab,go,err,out);
 root.append(box);
+(async()=>{
+ try{
+  const base=String(window.SUPABASE_URL||'').trim().replace(/\/+$/,''),key=String(window.SUPABASE_PUBLISHABLE_KEY||'').trim();
+  if(!base||!key||base.includes('PASTE_')||key.includes('PASTE_'))return;
+  const r=await fetch(base+'/rest/v1/donors?select=name,note,donated_on&order=donated_on.desc,created_at.desc&limit=500',{headers:{apikey:key,Accept:'application/json'},cache:'no-store',signal:AbortSignal.timeout(15000)});
+  if(!r.ok)return;
+  const d=await r.json();
+  if(!Array.isArray(d)||!d.length)return;
+  const sec=el('section',null,'panel');
+  sec.append(el('h2','Hvala našim donatorima'),el('p','Zahvaljujemo svima koji podržavaju rad udruge.','muted'));
+  const ul=el('ul');ul.style.cssText='list-style:none;margin:12px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px';
+  d.forEach(x=>{
+   const li=el('li');li.style.cssText='padding:10px 14px;border-radius:12px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);overflow-wrap:anywhere';
+   li.append(el('strong',x.name));
+   if(x.note){const n=el('div',x.note,'muted');n.style.fontSize='.85rem';li.append(n);}
+   ul.append(li);
+  });
+  sec.append(ul);root.append(sec);
+ }catch(e){console.warn('Donori:',e);}
+})();
 function show(amount){
  out.replaceChildren();
  const cents=Math.round(amount*100);
