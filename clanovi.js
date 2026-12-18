@@ -29,6 +29,19 @@ const TIERS=[
 const tierOf=xp=>{let t=TIERS[0];TIERS.forEach(x=>{if(xp>=x.min)t=x;});return t;};
 async function page(build){const out=[];for(let o=0;;o+=500){const {data,error}=await build().range(o,o+499);if(error)throw error;out.push(...data);if(data.length<500)return out;}}
 async function loadJson(name){try{const r=await fetch(name,{cache:'no-store'});return await r.json();}catch(e){return null;}}
+async function topDonors(sb){
+ try{
+  const r=await sb.from('donors').select('member_id,name,kind,amount');
+  if(r.error)return new Set();
+  const map=new Map();
+  (r.data||[]).forEach(x=>{
+   if(x.kind!=='money')return;
+   const k=x.member_id!=null?'m'+String(x.member_id):'n'+String(x.name||'').trim().toLowerCase();
+   map.set(k,Math.round(((map.get(k)||0)+(Number(x.amount)||0))*100)/100);
+  });
+  return new Set([...map.entries()].filter(e=>e[1]>0).sort((a,b)=>b[1]-a[1]).slice(0,3).map(e=>e[0]));
+ }catch(e){return new Set();}
+}
 let run=0;
 async function load(){
  const my=++run,sb=window.dkSb,u=window.DKUser;
@@ -49,6 +62,7 @@ async function load(){
    catch(e2){matches=await page(()=>sb.from('matches').select('id,game_id,mode,outcome').order('id'));}
   }
   const gj=await loadJson('games.json'),bg=(await loadJson('bgg-data.json'))||{};
+  const topSet=await topDonors(sb);
   if(my!==run)return;
   const selfId=link&&link.data?String(link.data.member_id):null;
   const diff=new Map((Array.isArray(gj)?gj:[]).map(g=>[g.name,g.difficulty]));
@@ -78,7 +92,7 @@ async function load(){
    const nm=el('strong',(i+1)+'. '+s.m.name+(own?' (ti)':''));nm.style.fontSize='1.05rem';
    const tr=el('div',t.icon+' '+t.name);tr.style.cssText='color:'+t.color+';font-size:.9rem;margin-top:2px';
    left.append(nm,tr);
-   if(window.DKBadges){try{const bl=window.DKBadges.compactEl(window.DKBadges.compute(s.e));if(bl)left.append(bl);}catch(e){console.warn('Značke:',e);}}
+   if(window.DKBadges){try{const bl=window.DKBadges.compactEl(window.DKBadges.compute(s.e,{topDonor:topSet.has('m'+String(s.m.id))}));if(bl)left.append(bl);}catch(e){console.warn('Značke:',e);}}
    const right=el('div');right.style.textAlign='right';
    const xp=el('strong',fmt(s.xp)+' XP');xp.style.fontSize='1.05rem';
    const sub=el('div',s.n+' '+(s.n===1?'partija':'partija')+' · '+(s.n?Math.round(s.w/s.n*100)+' % pobjeda':'nema pobjeda'),'muted');
