@@ -46,7 +46,7 @@ const TIERS=[
  {name:'King',min:500,icon:'\u{1F451}',color:'#fbc02d'}
 ];
 function expCard(entries){
- const wins=entries.filter(e=>e.win).length,played=entries.length;
+ const wins=entries.filter(e=>e.win).length,played=entries.filter(e=>!e.cont).length;
  const xp=entries.reduce((s,e)=>s+e.xp,0),fmt=v=>v.toLocaleString('hr-HR',{maximumFractionDigits:1});
  let idx=0;TIERS.forEach((t,i)=>{if(xp>=t.min)idx=i;});
  const t=TIERS[idx],next=TIERS[idx+1];
@@ -65,7 +65,7 @@ function expCard(entries){
  bar.append(fill);box.append(bar);
  box.append(el('p',next?fmt(next.min-xp)+' XP do razine '+next.name+' ('+fmt(next.min)+' XP)':'Najviša razina dosegnuta. Živio kralj!','muted'));
  box.append(el('p','Pobjede: '+wins+' · Odigrane partije: '+played+' · Prosjek: '+fmt(played?xp/played:0)+' XP po partiji'));
- box.append(el('p','XP partije = 1,2 × √(trajanje u satima ÷ 2) × (0,55 + 0,2 × BGG weight igre) × rezultat. Trajanje i weight uzimaju se s BoardGameGeeka (sredina raspona trajanja), osim ako je za partiju upisano stvarno trajanje. Rezultat: natjecateljska partija 0,2 do 1,0 prema mjestu; kooperativna pobjeda 0,75, a poraz 0,2 do 0,75 prema napretku.','muted'));
+ box.append(el('p','XP partije = 1,2 × √(trajanje u satima ÷ 2) × (0,55 + 0,2 × BGG weight igre) × rezultat. Trajanje i weight uzimaju se s BoardGameGeeka (sredina raspona trajanja), osim ako je za partiju upisano stvarno trajanje. Rezultat: natjecateljska partija 0,2 do 1,0 prema mjestu; kooperativna pobjeda 0,75, a poraz 0,2 do 0,75 prema napretku. Kooperativna partija s ishodom „Nastavljamo” ne nosi XP; XP se dobiva tek kad partija završi pobjedom ili porazom.','muted'));
  const track=el('div');track.style.cssText='display:flex;flex-wrap:wrap;gap:8px;margin-top:12px';
  TIERS.forEach((x,i)=>{const c=el('div',x.icon+' '+x.name+' · '+x.min);c.style.cssText='padding:6px 10px;border-radius:999px;font-size:.82rem;border:1px solid '+(i<=idx?x.color:'rgba(255,255,255,.18)')+';opacity:'+(i<=idx?1:.5)+(i===idx?';background:'+x.color+'33;font-weight:700':'');c.title=x.min+' XP';track.append(c);});
  box.append(track);
@@ -154,15 +154,16 @@ async function entriesFor(sb,mid,games){
  others.forEach(r=>{if(!parts.has(r.match_id))parts.set(r.match_id,[]);parts.get(r.match_id).push(r.member_id);});
  return matches.map(m=>{
   const r=myRes.get(m.id),g=gm.get(m.game_id),comp=m.mode==='competitive',pl=parts.get(m.id)||[],n=comp?pl.length:0;
+  const cont=!comp&&m.outcome==='continue';
   const win=comp?r.rank===1:m.outcome==='win';
   const score=comp?(n>1&&r.rank?(n-r.rank)/(n-1)*100:(win?100:0)):(win?100:0);
-  const e={id:m.id,players:pl,date:m.played_on,game:g?g.name:'Nepoznata igra',cat:(g&&g.category)||'Ostalo',comp,rank:r.rank,n,win,score,dur:m.duration_min||null,prog:m.progress==null?null:Number(m.progress),diff:g?dm.get(g.name):undefined,bgg:g?bg[g.name]:undefined};
-  e.xp=matchXp(e);
+  const e={id:m.id,players:pl,date:m.played_on,game:g?g.name:'Nepoznata igra',cat:(g&&g.category)||'Ostalo',comp,rank:r.rank,n,win,cont,score,dur:m.duration_min||null,prog:m.progress==null?null:Number(m.progress),diff:g?dm.get(g.name):undefined,bgg:g?bg[g.name]:undefined};
+  e.xp=cont?0:matchXp(e);
   return e;
  }).sort((a,b)=>b.date.localeCompare(a.date));
 }
 function catStats(entries,catNames){
- return catNames.map(name=>{const es=entries.filter(e=>e.cat===name);return {name,n:es.length,wins:es.filter(e=>e.win).length,score:es.length?es.reduce((s,e)=>s+e.score,0)/es.length:0};});
+ return catNames.map(name=>{const es=entries.filter(e=>e.cat===name&&!e.cont);return {name,n:es.length,wins:es.filter(e=>e.win).length,score:es.length?es.reduce((s,e)=>s+e.score,0)/es.length:0};});
 }
 function monthSeries(entries,other){
  const now=new Date(),dates=entries.concat(other||[]).map(e=>e.date).sort();
@@ -254,12 +255,12 @@ async function load(){
   if(my!==run)return;
   root.replaceChildren();
   if(!own){const back=el('button','← Natrag');back.type='button';back.className='btn secondary';back.onclick=()=>history.back();root.append(back);}
-  const total=entries.length,wins=entries.filter(e=>e.win).length;
+  const total=entries.length,wins=entries.filter(e=>e.win).length,real=entries.filter(e=>!e.cont).length;
   const box1=el('section',null,'stats-box');
   box1.append(el('h2',mem.data.name));
   if(!total){box1.append(el('p','Za '+(own?'tebe':'ovog člana')+' još nema upisanih partija.'));root.append(box1);root.append(expCard(entries));return;}
   const comp=entries.filter(e=>e.comp),coop=entries.filter(e=>!e.comp);
-  box1.append(el('p','Odigrano partija: '+total+' · Pobjeda: '+wins+' · Postotak pobjeda: '+pct(wins/total*100)),el('p','Natjecateljske: '+comp.length+' (pobjeda '+comp.filter(e=>e.win).length+') · Kooperativne: '+coop.length+' (pobjeda '+coop.filter(e=>e.win).length+')','muted'));
+  box1.append(el('p','Odigrano partija: '+total+' · Pobjeda: '+wins+' · Postotak pobjeda: '+pct(wins/Math.max(1,real)*100)),el('p','Natjecateljske: '+comp.length+' (pobjeda '+comp.filter(e=>e.win).length+') · Kooperativne: '+coop.length+' (pobjeda '+coop.filter(e=>e.win).length+')'+(total>real?' · U tijeku (Nastavljamo): '+(total-real):''),'muted'));
   root.append(box1);
   root.append(expCard(entries));
   if(u){const rb=await receivedBox(sb,mid,own);if(my!==run)return;if(rb)root.append(rb);}
@@ -280,7 +281,7 @@ async function load(){
   box2.append(el('h2','Partije i pobjede po mjesecima'),el('p','Pobjeda je 1. mjesto u natjecateljskoj partiji ili zajednička pobjeda u kooperativnoj.','muted'),h2);
   root.append(box2);
   const box3=el('section',null,'stats-box'),h3=el('div');
-  box3.append(el('h2','Uspješnost po kategorijama igara'),el('p','Uspješnost jedne partije: pobjeda je 100 %, zadnje mjesto 0 %, a ostala mjesta su razmjerno između. U kooperativnim partijama pobjeda je 100 %, a poraz 0 %. Kategorija prikazuje prosjek partija; broj u zagradi je broj odigranih partija.','muted'),h3);
+  box3.append(el('h2','Uspješnost po kategorijama igara'),el('p','Uspješnost jedne partije: pobjeda je 100 %, zadnje mjesto 0 %, a ostala mjesta su razmjerno između. U kooperativnim partijama pobjeda je 100 %, a poraz 0 %. Partije s ishodom „Nastavljamo” ne ulaze u izračun. Kategorija prikazuje prosjek partija; broj u zagradi je broj odigranih partija.','muted'),h3);
   root.append(box3);
   const draw=(otherName,otherEntries)=>{
    h2.replaceChildren(bars(monthSeries(entries,otherEntries),otherName,me));
@@ -308,7 +309,7 @@ async function load(){
   };
   draw(null,null);
   const box4=el('section',null,'stats-box');
-  box4.append(el('h2','Posljednje partije'),window.DK.table(['Datum','Igra','Ishod','XP'],entries.slice(0,10).map(e=>[window.DK.date(e.date),e.game,e.comp?(e.rank?e.rank+'. mjesto od '+e.n:'—'):(e.win?'Zajednička pobjeda':'Zajednički poraz'),fmtN(e.xp)])));
+  box4.append(el('h2','Posljednje partije'),window.DK.table(['Datum','Igra','Ishod','XP'],entries.slice(0,10).map(e=>[window.DK.date(e.date),e.game,e.comp?(e.rank?e.rank+'. mjesto od '+e.n:'—'):(e.cont?'Nastavljamo':(e.win?'Zajednička pobjeda':'Zajednički poraz')),fmtN(e.xp)])));
   root.append(box4);
   if(own&&u)root.append(notesPanel(sb,entries,members,mid));
  }catch(e){

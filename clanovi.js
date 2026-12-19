@@ -74,16 +74,17 @@ async function load(){
   const diff=new Map((Array.isArray(gj)?gj:[]).map(g=>[g.name,g.difficulty]));
   const gm=new Map(games.map(g=>[String(g.id),g.name])),mm=new Map(matches.map(m=>[String(m.id),m]));
   const cnt=new Map();res.forEach(r=>{const k=String(r.match_id);cnt.set(k,(cnt.get(k)||0)+1);});
-  const st=new Map(members.map(m=>[String(m.id),{m,n:0,w:0,xp:0,e:[]}]));
+  const st=new Map(members.map(m=>[String(m.id),{m,n:0,c:0,w:0,xp:0,e:[]}]));
   res.forEach(r=>{
    const s=st.get(String(r.member_id)),m=mm.get(String(r.match_id));
    if(!s||!m)return;
    const name=gm.get(String(m.game_id)),comp=m.mode==='competitive',n=comp?(cnt.get(String(m.id))||0):0;
+   const cont=!comp&&m.outcome==='continue';
    const win=comp?r.rank===1:m.outcome==='win';
-   s.n++;if(win)s.w++;
-   s.xp+=matchXp({comp,rank:r.rank,n,win,dur:m.duration_min||null,prog:m.progress==null?null:Number(m.progress),diff:diff.get(name),bgg:bg[name]});
+   s.n++;if(win)s.w++;if(cont)s.c++;
+   if(!cont)s.xp+=matchXp({comp,rank:r.rank,n,win,dur:m.duration_min||null,prog:m.progress==null?null:Number(m.progress),diff:diff.get(name),bgg:bg[name]});
    const b=bg[name];
-   s.e.push({id:String(m.id),date:m.played_on||null,comp,win,gameId:String(m.game_id),dur:m.duration_min||(b?(b.min+b.max)/2:null),diff:diff.get(name)||null});
+   s.e.push({id:String(m.id),date:m.played_on||null,comp,win,cont,gameId:String(m.game_id),dur:m.duration_min||(b?(b.min+b.max)/2:null),diff:diff.get(name)||null});
   });
   const rows=[...st.values()].sort((a,b)=>b.xp-a.xp||b.n-a.n||a.m.name.localeCompare(b.m.name,'hr'));
   root.replaceChildren();
@@ -101,7 +102,8 @@ async function load(){
    if(window.DKBadges){try{const key='m'+String(s.m.id);const bl=window.DKBadges.compactEl(window.DKBadges.compute(s.e,{donor:ds.donors.has(key),topDonor:ds.top.has(key),firstDonor:ds.first===key}));if(bl)left.append(bl);}catch(e){console.warn('Značke:',e);}}
    const right=el('div');right.style.textAlign='right';
    const xp=el('strong',fmt(s.xp)+' XP');xp.style.fontSize='1.05rem';
-   const sub=el('div',s.n+' '+(s.n===1?'partija':'partija')+' · '+(s.n?Math.round(s.w/s.n*100)+' % pobjeda':'nema pobjeda'),'muted');
+   const real=s.n-s.c;
+   const sub=el('div',s.n+' '+(s.n===1?'partija':'partija')+' · '+(real?Math.round(s.w/real*100)+' % pobjeda':'nema pobjeda'),'muted');
    right.append(xp,sub);
    a.append(left,right);grid.append(a);
   });
