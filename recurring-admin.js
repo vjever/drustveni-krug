@@ -25,9 +25,10 @@ if(list.length<2){message('U odabranom razdoblju stane samo jedan termin. Produl
 if(list.length>52){message('Najviše 52 termina odjednom ('+list.length+' je previše). Skrati razdoblje.','error');return;}
 if(!confirm('Kreirati '+list.length+' događaja ('+list[0]+' – '+list[list.length-1]+')?'))return;
 const rnd=Date.now().toString(36);
-const rows=list.map((d,i)=>({id:'event-'+rnd+'-'+i+'-'+Math.random().toString(36).slice(2,6),title:val('event-title'),event_date:d,event_time:$('event-time').value,location:val('event-location'),description:val('event-description'),contact:val('event-contact')||'gordan.belas@gmail.com',capacity:$('event-capacity').value?Number($('event-capacity').value):null}));
+const X=window.dkEventExtras,priv=X?X.isPrivate():false;
+const rows=list.map((d,i)=>({id:'event-'+rnd+'-'+i+'-'+Math.random().toString(36).slice(2,6),title:val('event-title'),event_date:d,event_time:$('event-time').value,location:val('event-location'),description:val('event-description'),contact:val('event-contact')||'gordan.belas@gmail.com',capacity:(!priv&&$('event-capacity').value)?Number($('event-capacity').value):null,is_private:priv}));
 const {error}=await db.from('events').insert(rows);
 if(error)message('Nije spremljeno: '+error.message,'error');
-else{message('Kreirano događaja: '+rows.length+'.');resetEvent();loadEvents();}
+else{const extra=X?await X.after(rows.map(r=>r.id)):'';message('Kreirano događaja: '+rows.length+'.'+extra);resetEvent();loadEvents();}
 },true);
 })();
