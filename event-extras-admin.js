@@ -37,9 +37,15 @@ const ensureMembers=()=>loadP||(loadP=loadMembers());
 det.addEventListener('toggle',()=>{if(det.open)ensureMembers();});
 form.addEventListener('reset',()=>{state=null;info.textContent='';});
 async function signup(id,name,size,contact){
- const {error}=await db.rpc('signup_for_event',{p_event_id:id,p_name:name,p_party_size:size,p_contact:contact,p_note:'Dodao admin'});
+ let {error}=await db.rpc('signup_for_event',{p_event_id:id,p_name:name,p_party_size:size,p_contact:contact,p_note:'Dodao admin'});
  if(!error)return 'ok';
- const m=String(error.message||error);
+ let m=String(error.message||error);
+ if(m.includes('EVENT_PAST')){
+  const a=await db.rpc('admin_add_signup',{p_event_id:id,p_name:name,p_party_size:size,p_contact:contact,p_note:'Dodao admin'});
+  if(!a.error)return 'ok';
+  m=String(a.error.message||a.error);
+  if(m.includes('Could not find the function')||m.includes('admin_add_signup'))return 'past';
+ }
  return m.includes('ALREADY_SIGNED')?'dup':(m.includes('EVENT_FULL')?'full':(m.includes('EVENT_PAST')?'past':'err:'+m));
 }
 const addMember=(id,p)=>signup(id,nameOf[p.id]||p.name,1,emailOf[p.id]||('admin:clan-'+p.id));
@@ -95,7 +101,7 @@ window.dkEventExtras={
   if(removed)out.push('Uklonjeno prijava: '+removed+'.');
   if(c.dup)out.push('Već prijavljeno: '+c.dup+'.');
   if(c.full)out.push('Nema dovoljno mjesta za '+c.full+' prijava (kapacitet).');
-  if(c.past)out.push('Događaj je već prošao pa prijave nisu upisane.');
+  if(c.past)out.push('Događaj je već prošao: pokreni admin-add-signup.sql u Supabaseu da bi se prijave mogle dodavati i na prošle događaje.');
   if(c.err)out.push('Greška kod '+c.err+' prijava: '+lastErr);
   return out.length?' '+out.join(' '):'';
  }
