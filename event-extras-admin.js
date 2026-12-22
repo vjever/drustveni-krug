@@ -10,51 +10,65 @@ const vis=document.createElement('select');vis.id='event-private';
 const det=document.createElement('details');det.style.margin='10px 0';
 det.append(el('summary','Već prijavljeni (članovi i gosti) — neobavezno'));
 const hint=el('p','Označeni članovi i broj gostiju upisuju se kao prijave na događaj. Kod uređivanja su označeni oni koji su već prijavljeni: ako makneš kvačicu, prijava se briše, a ako označiš novog člana, upisuje se. Kod ponavljajućih događaja upisuje se na svaki termin. Kapacitet vrijedi samo za javne događaje.','muted');
+const info=el('p','','muted');
 const box=document.createElement('div');box.style.cssText='display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:6px;margin:8px 0';
 const guests=document.createElement('input');guests.type='number';guests.id='event-guests';guests.min='0';guests.max='50';guests.step='1';guests.placeholder='0';
-det.append(hint,box,lab('Broj ostalih osoba (gosti koji nisu članovi)',guests));
+det.append(hint,info,box,lab('Broj ostalih osoba (gosti koji nisu članovi)',guests));
 rep.closest('label').before(lab('Vidljivost događaja',vis),det);
 let members=[],loadP=null,state=null;
+const emailOf={},nameOf={},memberOfEmail={};
 async function loadMembers(){
  box.replaceChildren(el('span','Učitavam…','muted'));
  const {data,error}=await db.from('members').select('id,name').order('name');
  box.replaceChildren();
  if(error){box.append(el('span','Članovi nisu dostupni: '+error.message,'muted'));loadP=null;return;}
  members=data||[];
+ try{
+  const [ma,us]=await Promise.all([db.from('member_accounts').select('member_id,user_id'),db.rpc('admin_list_users')]);
+  if(!ma.error&&!us.error){
+   const byUser={};(us.data||[]).forEach(u=>{byUser[u.id]=u;});
+   (ma.data||[]).forEach(a=>{const u=byUser[a.user_id];if(!u)return;const k=String(a.member_id),em=String(u.email||'').toLowerCase();emailOf[k]=em;nameOf[k]=u.full_name||'';memberOfEmail[em]=k;});
+  }
+ }catch(e){}
  if(!members.length)box.append(el('span','Nema članova.','muted'));
  members.forEach(m=>{const l=document.createElement('label');l.className='check';l.style.margin='0';const c=document.createElement('input');c.type='checkbox';c.value=String(m.id);c.dataset.name=m.name;l.append(c,document.createTextNode(' '+m.name));box.append(l);});
 }
 const ensureMembers=()=>loadP||(loadP=loadMembers());
 det.addEventListener('toggle',()=>{if(det.open)ensureMembers();});
-form.addEventListener('reset',()=>{state=null;});
+form.addEventListener('reset',()=>{state=null;info.textContent='';});
 async function signup(id,name,size,contact){
  const {error}=await db.rpc('signup_for_event',{p_event_id:id,p_name:name,p_party_size:size,p_contact:contact,p_note:'Dodao admin'});
  if(!error)return 'ok';
  const m=String(error.message||error);
  return m.includes('ALREADY_SIGNED')?'dup':(m.includes('EVENT_FULL')?'full':(m.includes('EVENT_PAST')?'past':'err:'+m));
 }
+const addMember=(id,p)=>signup(id,nameOf[p.id]||p.name,1,emailOf[p.id]||('admin:clan-'+p.id));
 window.dkEventExtras={
  isPrivate:()=>vis.value==='private',
  async fill(e){
   vis.value=e&&e.is_private?'private':'public';
-  state=null;
+  state=null;info.textContent='';
   if(!e||!e.id)return;
   await ensureMembers();
   const r=await db.from('event_signups').select('id,name,contact,party_size').eq('event_id',e.id);
-  if(r.error||$('event-id').value!==String(e.id))return;
-  const byMember=new Map(),guestRows=[];let guestCount=0;
+  if($('event-id').value!==String(e.id))return;
+  if(r.error){info.textContent='Prijave nisu učitane: '+r.error.message;return;}
+  const byMember=new Map(),guestRows=[],others=[];let guestCount=0;
   for(const s of r.data){
    const c=String(s.contact||'');
    if(c.startsWith('admin:gosti-')){guestRows.push(s.id);guestCount+=Number(s.party_size)||0;continue;}
    let mid=null;
    if(c.startsWith('admin:clan-'))mid=c.slice(11);
+   else if(memberOfEmail[c.toLowerCase()])mid=memberOfEmail[c.toLowerCase()];
    else{const n=norm(s.name);const m=members.find(x=>{const mn=norm(x.name);return mn&&(n===mn||n.startsWith(mn+' '));});if(m)mid=String(m.id);}
    if(mid!==null){if(!byMember.has(mid))byMember.set(mid,[]);byMember.get(mid).push(s.id);}
+   else others.push(s.name+(Number(s.party_size)>1?' ('+s.party_size+')':''));
   }
   box.querySelectorAll('input').forEach(c=>{c.checked=byMember.has(c.value);});
   guests.value=guestCount||'';
   state={eventId:String(e.id),byMember,guestRows,guestCount};
-  if(byMember.size||guestCount)det.open=true;
+  info.textContent='Prijava na događaju: '+r.data.length+'. Prepoznato članova: '+byMember.size+(guestCount?', gostiju: '+guestCount:'')+'.'+(others.length?' Prijave koje nisu povezane s članom (brišu se u "Prijave"): '+others.join(', ')+'.':'');
+  if(r.data.length)det.open=true;
  },
  async after(ids){
   const picked=[...box.querySelectorAll('input:checked')].map(c=>({id:c.value,name:c.dataset.name}));
@@ -66,13 +80,13 @@ window.dkEventExtras={
   const addGuests=async(id,total)=>{let left=total,k=0;while(left>0){const n=Math.min(left,5);note(await signup(id,'Gosti',n,'admin:gosti-'+(++k)),n);left-=n;}};
   const del=async rid=>{const d=await db.from('event_signups').delete().eq('id',rid);if(d.error){c.err++;lastErr=d.error.message;}else removed++;};
   if(edit){
-   for(const p of picked)if(!edit.byMember.has(p.id))note(await signup(ids[0],p.name,1,'admin:clan-'+p.id),1);
+   for(const p of picked)if(!edit.byMember.has(p.id))note(await addMember(ids[0],p),1);
    const keep=new Set(picked.map(p=>p.id));
    for(const [mid,rows] of edit.byMember)if(!keep.has(mid))for(const rid of rows)await del(rid);
    if(g!==edit.guestCount){for(const rid of edit.guestRows)await del(rid);await addGuests(ids[0],g);}
   }else{
    for(const id of ids){
-    for(const p of picked)note(await signup(id,p.name,1,'admin:clan-'+p.id),1);
+    for(const p of picked)note(await addMember(id,p),1);
     await addGuests(id,g);
    }
   }
