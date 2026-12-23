@@ -18,7 +18,7 @@ const ok=safe('button','Odobri','btn');ok.type='button';
 ok.onclick=async()=>{
 const id='event-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8);
 const desc=priv?'Privatni događaj: društvo je kompletno ('+r.players+' igrača).':'Traženo igrača: '+r.players+'. Organizator već ima '+have+', slobodno mjesta: '+free+'.';
-const ev={id,title:r.game_name,event_date:r.requested_date,event_time:r.requested_time,location:'Put malog Balana 6, 21000 Trogir',description:desc,contact:'gordan.belas@gmail.com',capacity:priv?null:Math.max(free,1),is_private:priv};
+const ev={id,title:r.game_name,event_date:r.requested_date,event_time:r.requested_time,location:'Put malog Balana 6, 21220 Trogir',description:desc,contact:'gordan.belas@gmail.com',capacity:priv?null:Math.max(free,1),is_private:priv};
 const a=await db.from('events').insert(ev);
 if(a.error){message('Događaj nije kreiran: '+a.error.message,'error');return;}
 const b=await db.from('event_requests').update({status:'approved',event_id:id,decided_at:new Date().toISOString()}).eq('id',r.id);

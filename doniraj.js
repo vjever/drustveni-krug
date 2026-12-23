@@ -2,7 +2,7 @@
 (()=>{
 const root=document.getElementById('doniraj');
 if(!root)return;
-const IBAN='HR6023400091111368695',NAME='Društveni krug',ADDR='Put malog Balana 6',CITY='21000 Trogir',DESC='Donacija Društveni krug';
+const IBAN='HR6023400091111368695',NAME='Društveni krug',ADDR='Put malog Balana 6',CITY='21220 Trogir',DESC='Donacija Društveni krug';
 const AMOUNTS=[5,10,20,50];
 const el=(t,x,c)=>{const n=document.createElement(t);if(x!=null)n.textContent=x;if(c)n.className=c;return n;};
 const fold=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\u0111/g,'d').replace(/\u0110/g,'Dj');

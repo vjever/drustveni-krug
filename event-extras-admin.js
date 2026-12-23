@@ -5,6 +5,8 @@ if(!form||!rep||typeof db==='undefined'||!db)return;
 const el=(t,x,c)=>{const n=document.createElement(t);if(x!=null)n.textContent=x;if(c)n.className=c;return n;};
 const lab=(text,ctrl)=>{const l=document.createElement('label');l.append(text+' ',ctrl);return l;};
 const norm=s=>String(s||'').trim().toLowerCase().replace(/\s+/g,' ');
+const fixLoc=()=>{const l=$('event-location');if(l&&l.value.indexOf('21000 Trogir')>-1)l.value=l.value.split('21000 Trogir').join('21220 Trogir');};
+fixLoc();form.addEventListener('reset',()=>setTimeout(fixLoc,0));
 const vis=document.createElement('select');vis.id='event-private';
 [['public','Javni — članovi se prijavljuju na stranici'],['private','Privatni — društvo je dogovoreno, prijave nisu potrebne']].forEach(([v,t])=>{const o=el('option',t);o.value=v;vis.append(o);});
 const det=document.createElement('details');det.style.margin='10px 0';
@@ -52,6 +54,7 @@ const addMember=(id,p)=>signup(id,nameOf[p.id]||p.name,1,emailOf[p.id]||('admin:
 window.dkEventExtras={
  isPrivate:()=>vis.value==='private',
  async fill(e){
+  fixLoc();
   vis.value=e&&e.is_private?'private':'public';
   state=null;info.textContent='';
   if(!e||!e.id)return;
