@@ -20,6 +20,12 @@ if(/at least/i.test(m))return 'Lozinka mora imati najmanje 8 znakova.';
 if(/signups? (are )?(not allowed|disabled)/i.test(m))return 'Registracija trenutačno nije omogućena.';
 if(/rate limit|too many/i.test(m))return 'Previše pokušaja. Pokušaj malo kasnije.';
 return 'Nešto je pošlo po zlu: '+m;}
+function nickErr(m){m=String(m||'');
+if(/NICKNAME_TAKEN/.test(m))return 'Taj nadimak već koristi drugi član. Upiši drugi nadimak. Ako si to ti, javi se administratoru da te poveže.';
+if(/BAD_NICKNAME/.test(m))return 'Nadimak mora imati od 2 do 40 znakova.';
+if(/NOT_LOGGED_IN/.test(m))return 'Prijavi se pa pokušaj ponovno.';
+if(/Could not find the function|schema cache/i.test(m))return 'Nadimak još nije omogućen na poslužitelju (potrebno je pokrenuti moj-nadimak.sql).';
+return hr(m);}
 function pkErr(e){const c=e&&e.code,m=String((e&&e.message)||e||'');
 if(c==='passkey_disabled')return 'Prijava biometrijom još nije uključena na poslužitelju.';
 if(c==='webauthn_credential_not_found')return 'Ovaj uređaj nema spremljen ključ za tvoj račun. Prijavi se lozinkom pa uključi biometriju.';
@@ -29,9 +35,9 @@ if(/NotAllowed|cancel|abort|timed out/i.test(String((e&&e.name)||'')+m))return '
 return 'Biometrija nije uspjela: '+m;}
 function toAdmin(){try{const v=localStorage.getItem(KEY);if(v)sessionStorage.setItem(KEY,v);}catch{}location.href='admin.html';}
 const hasPk=!!(isMob&&window.PublicKeyCredential&&sb.auth&&typeof sb.auth.signInWithPasskey==='function');
-let dlg,form,title,tl,tr,nameL,nameF,emailF,passF,nfL,nfCb,submit,forgot,pk,msg,mode='login';
+let dlg,form,title,tl,tr,nameL,nameF,nickL,nickF,emailF,passF,nfL,nfCb,submit,forgot,pk,msg,mode='login';
 const say=(t,type)=>{msg.className=t?'acct-msg '+type:'';msg.textContent=t||'';};
-function setMode(m){mode=m;const reg=m==='register';title.textContent=reg?'Registracija':'Prijava';nameL.hidden=!reg;nameF.required=reg;nfL.style.display=reg?'flex':'none';passF.autocomplete=reg?'new-password':'current-password';if(reg)passF.setAttribute('minlength','8');else passF.removeAttribute('minlength');submit.textContent=reg?'Registriraj se':'Prijavi se';forgot.hidden=reg;pk.hidden=reg||!hasPk;tl.className='btn'+(reg?' secondary':'');tr.className='btn'+(reg?'':' secondary');say('');}
+function setMode(m){mode=m;const reg=m==='register';title.textContent=reg?'Registracija':'Prijava';nameL.hidden=!reg;nameF.required=reg;nickL.hidden=!reg;nickF.required=reg;nfL.style.display=reg?'flex':'none';passF.autocomplete=reg?'new-password':'current-password';if(reg)passF.setAttribute('minlength','8');else passF.removeAttribute('minlength');submit.textContent=reg?'Registriraj se':'Prijavi se';forgot.hidden=reg;pk.hidden=reg||!hasPk;tl.className='btn'+(reg?' secondary':'');tr.className='btn'+(reg?'':' secondary');say('');}
 function build(){
 dlg=document.createElement('dialog');dlg.className='acct-dlg';
 const inner=mk('div',null,'in');
@@ -42,16 +48,18 @@ title=mk('h2','Prijava');title.style.marginTop='0';
 form=document.createElement('form');
 const f=(label,input)=>{const l=mk('label',label+' ');l.style.cssText='display:block;margin:10px 0';l.append(input);return l;};
 nameF=Object.assign(document.createElement('input'),{type:'text',maxLength:80,autocomplete:'name'});nameF.setAttribute('minlength','2');
+nickF=Object.assign(document.createElement('input'),{type:'text',maxLength:40,autocomplete:'nickname',placeholder:'npr. Gogi'});nickF.setAttribute('minlength','2');
 emailF=Object.assign(document.createElement('input'),{type:'email',required:true,maxLength:120,autocomplete:'email'});
 passF=Object.assign(document.createElement('input'),{type:'password',required:true,maxLength:72,autocomplete:'current-password'});
 nameL=f('Ime i prezime',nameF);
+nickL=f('Nadimak (tako te vide ostali članovi)',nickF);
 nfCb=Object.assign(document.createElement('input'),{type:'checkbox',checked:true});nfL=mk('label',null);nfL.style.cssText='display:flex;gap:8px;align-items:center;margin:10px 0;cursor:pointer';nfL.append(nfCb,mk('span','Želim primati e-mail o novim terminima'));
 submit=mk('button','Prijavi se','btn');submit.type='submit';
 const close=mk('button','Zatvori','btn secondary');close.type='button';close.style.marginLeft='8px';close.onclick=()=>dlg.close();
 forgot=mk('button','Zaboravljena lozinka?','acct-link');forgot.type='button';
 pk=mk('button','🔐 Prijava otiskom prsta / licem','btn secondary acct-pk');pk.type='button';
 msg=mk('div',null);msg.setAttribute('role','status');
-form.append(nameL,f('E-mail',emailF),f('Lozinka',passF),nfL,submit,close,pk,document.createElement('br'),forgot,msg);
+form.append(nameL,nickL,f('E-mail',emailF),f('Lozinka',passF),nfL,submit,close,pk,document.createElement('br'),forgot,msg);
 pk.onclick=async()=>{pk.disabled=true;say('');
 try{const {data,error}=await sb.auth.signInWithPasskey();if(error)throw error;dlg.close();if(data&&data.user&&isAdmin(data.user))toAdmin();}
 catch(err){say(pkErr(err),'err');}finally{pk.disabled=false;}};
@@ -63,7 +71,7 @@ if(error)throw error;
 passF.value='';dlg.close();
 if(isAdmin(data.user))toAdmin();
 }else{
-const {data,error}=await sb.auth.signUp({email:emailF.value.trim(),password:passF.value,options:{data:{full_name:nameF.value.trim(),notify_events:nfCb.checked},emailRedirectTo:location.origin+'/'}});
+const {data,error}=await sb.auth.signUp({email:emailF.value.trim(),password:passF.value,options:{data:{full_name:nameF.value.trim().replace(/\s+/g,' '),nickname:nickF.value.trim().replace(/\s+/g,' '),notify_events:nfCb.checked},emailRedirectTo:location.origin+'/'}});
 if(error)throw error;
 if(data.session){passF.value='';dlg.close();}
 else if(data.user&&data.user.identities&&data.user.identities.length===0)say('Račun s ovim e-mailom već postoji. Prijavi se.','err');
@@ -88,23 +96,40 @@ f.append(l,s,m);
 f.onsubmit=async e=>{e.preventDefault();s.disabled=true;const {error}=await sb.auth.updateUser({password:p.value});s.disabled=false;
 if(error){m.className='acct-msg err';m.textContent=hr(error.message);}else{m.className='acct-msg ok';m.textContent='Lozinka je promijenjena.';setTimeout(()=>d.close(),1500);}};
 inn.append(h,f);d.append(inn);document.body.append(d);d.showModal();}
-function openName(){
+async function openName(info){
+const u=window.DKUser;if(!u)return;
+let cur='';try{const r=await sb.rpc('my_nickname');if(!r.error&&r.data)cur=String(r.data);}catch{}
 const d=document.createElement('dialog');d.className='acct-dlg';
-const inn=mk('div',null,'in');const h=mk('h2','Uredi ime');h.style.marginTop='0';
+const inn=mk('div',null,'in');const h=mk('h2','Uredi ime i nadimak');h.style.marginTop='0';
 const f=document.createElement('form');
-const n=Object.assign(document.createElement('input'),{type:'text',required:true,maxLength:80,autocomplete:'name',value:(window.DKUser&&window.DKUser.name)||''});n.setAttribute('minlength','2');
+const n=Object.assign(document.createElement('input'),{type:'text',required:true,maxLength:80,autocomplete:'name',value:u.name||''});n.setAttribute('minlength','2');
 const l=mk('label','Ime i prezime ');l.style.cssText='display:block;margin:10px 0';l.append(n);
+const k=Object.assign(document.createElement('input'),{type:'text',maxLength:40,autocomplete:'nickname',value:cur});k.setAttribute('minlength','2');
+const kl=mk('label','Nadimak (tako te vide ostali članovi) ');kl.style.cssText='display:block;margin:10px 0';kl.append(k);
 const s=mk('button','Spremi','btn');s.type='submit';
 const c=mk('button','Zatvori','btn secondary');c.type='button';c.style.marginLeft='8px';c.onclick=()=>d.close();
 const m=mk('div',null);m.setAttribute('role','status');
-f.append(l,s,c,m);
-f.onsubmit=async e=>{e.preventDefault();const v=n.value.trim().replace(/\s+/g,' ');
+if(info){m.className='acct-msg err';m.textContent=info;}
+f.append(l,kl,s,c,m);
+f.onsubmit=async e=>{e.preventDefault();
+const v=n.value.trim().replace(/\s+/g,' '),nk=k.value.trim().replace(/\s+/g,' ');
 if(v.length<2){m.className='acct-msg err';m.textContent='Upiši ime i prezime (najmanje 2 znaka).';return;}
-s.disabled=true;const {error}=await sb.auth.updateUser({data:{full_name:v}});s.disabled=false;
-if(error){m.className='acct-msg err';m.textContent=hr(error.message);}else{m.className='acct-msg ok';m.textContent='Ime je spremljeno.';setTimeout(()=>d.close(),1200);}};
+if(nk&&nk.length<2){m.className='acct-msg err';m.textContent='Nadimak mora imati najmanje 2 znaka.';return;}
+s.disabled=true;let err=null;
+if(v!==u.name){const r=await sb.auth.updateUser({data:{full_name:v}});if(r.error)err=r.error;}
+if(!err&&nk&&nk!==cur){const r=await sb.rpc(cur?'update_my_nickname':'claim_my_member',{p_nickname:nk});if(r.error)err=r.error;else cur=nk;}
+s.disabled=false;
+if(err){m.className='acct-msg err';m.textContent=nickErr(err.message);}else{m.className='acct-msg ok';m.textContent='Spremljeno.';setTimeout(()=>d.close(),1200);}};
 d.addEventListener('close',()=>d.remove());
 d.addEventListener('click',e=>{if(e.target===d)d.close();});
 inn.append(h,f);d.append(inn);document.body.append(d);d.showModal();n.focus();}
+let claimed=false;
+async function ensureMember(u){
+const nk=String((u.user_metadata&&u.user_metadata.nickname)||'').trim();
+if(!nk||claimed)return;claimed=true;
+try{const c=await sb.rpc('my_nickname');if(c.error||c.data)return;
+const r=await sb.rpc('claim_my_member',{p_nickname:nk});
+if(r.error&&/NICKNAME_TAKEN/.test(r.error.message))setTimeout(()=>openName('Nadimak „'+nk+'” već koristi drugi član. Upiši drugi nadimak. Ako si to ti, javi se administratoru da te poveže.'),400);}catch(e){}}
 const wrap=mk('div',null,'acct');
 function paint(){
 wrap.replaceChildren();
@@ -113,7 +138,7 @@ if(!u){const b=mk('button','Prijava','btn');b.type='button';b.onclick=()=>open('
 const b=mk('button','👤 '+u.first+(u.isAdmin?' · admin':''),'btn secondary');b.type='button';b.setAttribute('aria-haspopup','true');
 const menu=mk('div',null,'acct-menu');menu.hidden=true;
 menu.append(mk('div',u.email,'who'));
-const ed=mk('button','✏️ Uredi ime','btn secondary');ed.type='button';ed.onclick=()=>{menu.hidden=true;openName();};menu.append(ed);
+const ed=mk('button','✏️ Uredi ime i nadimak','btn secondary');ed.type='button';ed.onclick=()=>{menu.hidden=true;openName();};menu.append(ed);
 if(u.isAdmin){const a=mk('button','Admin sučelje','btn');a.type='button';a.onclick=toAdmin;menu.append(a);}
 if(isMob&&window.PublicKeyCredential&&sb.auth&&typeof sb.auth.registerPasskey==='function'){
 const p=mk('button','🔐 Uključi biometriju','btn secondary');p.type='button';
@@ -132,7 +157,7 @@ if(navEl){const ref=navEl.querySelector('.nav-toggle')||navEl.querySelector('nav
 function setUser(session){
 const u=session&&session.user;
 if(u){const name=String((u.user_metadata&&u.user_metadata.full_name)||'').trim()||String(u.email).split('@')[0];
-window.DKUser={id:u.id,email:u.email,name,first:name.split(/\s+/)[0].slice(0,14),isAdmin:isAdmin(u)};}
+window.DKUser={id:u.id,email:u.email,name,first:name.split(/\s+/)[0].slice(0,14),isAdmin:isAdmin(u)};ensureMember(u);}
 else window.DKUser=null;
 paint();window.dispatchEvent(new Event('dk-auth'));}
 sb.auth.getSession().then(({data})=>setUser(data.session));
