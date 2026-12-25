@@ -88,6 +88,23 @@ f.append(l,s,m);
 f.onsubmit=async e=>{e.preventDefault();s.disabled=true;const {error}=await sb.auth.updateUser({password:p.value});s.disabled=false;
 if(error){m.className='acct-msg err';m.textContent=hr(error.message);}else{m.className='acct-msg ok';m.textContent='Lozinka je promijenjena.';setTimeout(()=>d.close(),1500);}};
 inn.append(h,f);d.append(inn);document.body.append(d);d.showModal();}
+function openName(){
+const d=document.createElement('dialog');d.className='acct-dlg';
+const inn=mk('div',null,'in');const h=mk('h2','Uredi ime');h.style.marginTop='0';
+const f=document.createElement('form');
+const n=Object.assign(document.createElement('input'),{type:'text',required:true,maxLength:80,autocomplete:'name',value:(window.DKUser&&window.DKUser.name)||''});n.setAttribute('minlength','2');
+const l=mk('label','Ime i prezime ');l.style.cssText='display:block;margin:10px 0';l.append(n);
+const s=mk('button','Spremi','btn');s.type='submit';
+const c=mk('button','Zatvori','btn secondary');c.type='button';c.style.marginLeft='8px';c.onclick=()=>d.close();
+const m=mk('div',null);m.setAttribute('role','status');
+f.append(l,s,c,m);
+f.onsubmit=async e=>{e.preventDefault();const v=n.value.trim().replace(/\s+/g,' ');
+if(v.length<2){m.className='acct-msg err';m.textContent='Upiši ime i prezime (najmanje 2 znaka).';return;}
+s.disabled=true;const {error}=await sb.auth.updateUser({data:{full_name:v}});s.disabled=false;
+if(error){m.className='acct-msg err';m.textContent=hr(error.message);}else{m.className='acct-msg ok';m.textContent='Ime je spremljeno.';setTimeout(()=>d.close(),1200);}};
+d.addEventListener('close',()=>d.remove());
+d.addEventListener('click',e=>{if(e.target===d)d.close();});
+inn.append(h,f);d.append(inn);document.body.append(d);d.showModal();n.focus();}
 const wrap=mk('div',null,'acct');
 function paint(){
 wrap.replaceChildren();
@@ -96,6 +113,7 @@ if(!u){const b=mk('button','Prijava','btn');b.type='button';b.onclick=()=>open('
 const b=mk('button','👤 '+u.first+(u.isAdmin?' · admin':''),'btn secondary');b.type='button';b.setAttribute('aria-haspopup','true');
 const menu=mk('div',null,'acct-menu');menu.hidden=true;
 menu.append(mk('div',u.email,'who'));
+const ed=mk('button','✏️ Uredi ime','btn secondary');ed.type='button';ed.onclick=()=>{menu.hidden=true;openName();};menu.append(ed);
 if(u.isAdmin){const a=mk('button','Admin sučelje','btn');a.type='button';a.onclick=toAdmin;menu.append(a);}
 if(isMob&&window.PublicKeyCredential&&sb.auth&&typeof sb.auth.registerPasskey==='function'){
 const p=mk('button','🔐 Uključi biometriju','btn secondary');p.type='button';
