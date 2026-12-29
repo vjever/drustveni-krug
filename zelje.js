@@ -19,7 +19,7 @@ function show(next){
  mode=next;
  const collection=mode==='collection',wish=mode==='wish',evening=mode==='tools';
  [[bZ,collection],[bW,wish],[bA,evening]].forEach(([b,active])=>{b.classList.toggle('active',active);b.classList.toggle('secondary',!active);});
- hideEls.forEach(e=>{e.style.display=collection?'':'';});
+ hideEls.forEach(e=>{e.style.display=collection?'':'none';});
  sec.hidden=!wish;
  if(tools)tools.style.display=evening?'':'none';
  if(wish)load(true);
