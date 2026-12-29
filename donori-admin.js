@@ -66,6 +66,36 @@ function renderGoals(rows){
 }
 function render(rows){
  s.replaceChildren(mk('h2','Donori'),mk('p','Imena se javno prikazuju na stranici Doniraj. Upiši samo osobe koje su pristale na objavu. Donacije iste osobe se zbrajaju (novac), a na stranici se sortira po ukupnom iznosu. Prva tri donatora po novcu koji su članovi dobivaju značku Top donor.','muted'));
+ // Sažetak donacija: izračunava se iz postojećih zapisa, bez promjena baze.
+ const moneyRows=rows.filter(x=>x.kind==='money'&&Number(x.amount)>0);
+ const itemRows=rows.filter(x=>x.kind==='item');
+ const totalMoney=moneyRows.reduce((n,x)=>n+Number(x.amount||0),0);
+ const donorKeys=new Set(rows.map(x=>x.member_id!=null?'member:'+x.member_id:'name:'+String(x.name||'').trim().toLocaleLowerCase('hr')).filter(x=>x!=='name:'));
+ const stats=mk('section',null,'donation-stats');
+ const style=mk('style',".donation-stats{margin:18px 0}.donation-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:10px;margin:12px 0}.donation-kpi{background:#0e1427;border:1px solid #343e61;border-radius:12px;padding:13px}.donation-kpi b{display:block;font-size:1.35rem;color:#fff}.donation-kpi span{font-size:.82rem;color:#aab5d4}.donation-months{display:grid;gap:8px;margin:12px 0}.donation-month{display:grid;grid-template-columns:72px minmax(40px,1fr) 92px;gap:10px;align-items:center;font-size:.86rem}.donation-track{height:10px;border-radius:20px;background:#28314e;overflow:hidden}.donation-track i{display:block;height:100%;background:#26a88c;border-radius:20px}@media(max-width:480px){.donation-month{grid-template-columns:58px minmax(30px,1fr) 78px;font-size:.78rem}}");
+ stats.append(style,mk('h3','Statistika donacija'));
+ const kpis=mk('div',null,'donation-kpis');
+ const stat=(v,l)=>{const box=mk('div',null,'donation-kpi');box.append(mk('b',v),mk('span',l));kpis.append(box);};
+ stat(eurF(totalMoney),'Ukupno prikupljeno');
+ stat(String(moneyRows.length),'Novčanih donacija');
+ stat(String(donorKeys.size),'Različitih donatora');
+ stat(String(itemRows.length),'Doniranih predmeta');
+ stats.append(kpis);
+ const monthTotals=[];
+ const now=new Date();
+ for(let i=5;i>=0;i--){const d=new Date(now.getFullYear(),now.getMonth()-i,1),key=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');monthTotals.push({key,label:String(d.getMonth()+1).padStart(2,'0')+'.'+d.getFullYear(),amount:moneyRows.filter(x=>String(x.donated_on||'').slice(0,7)===key).reduce((n,x)=>n+Number(x.amount||0),0)});}
+ const maxMonth=Math.max(0,...monthTotals.map(x=>x.amount));
+ stats.append(mk('h4','Novčane donacije po mjesecima (zadnjih 6 mjeseci)'));
+ const bars=mk('div',null,'donation-months');
+ monthTotals.forEach(x=>{const line=mk('div',null,'donation-month');line.append(mk('span',x.label));const track=mk('div',null,'donation-track'),fill=mk('i');fill.style.width=(maxMonth?Math.round(x.amount/maxMonth*100):0)+'%';track.append(fill);line.append(track,mk('strong',eurF(x.amount)));bars.append(line);});
+ stats.append(bars);
+ const totalsByDonor=new Map();
+ moneyRows.forEach(x=>{const key=x.member_id!=null?'member:'+x.member_id:'name:'+String(x.name||'').trim().toLocaleLowerCase('hr');const prev=totalsByDonor.get(key)||{name:x.full_name||x.name||'Nepoznato',amount:0};prev.amount+=Number(x.amount||0);if(x.full_name)prev.name=x.full_name;totalsByDonor.set(key,prev);});
+ const top=[...totalsByDonor.values()].sort((a,b)=>b.amount-a.amount).slice(0,5);
+ stats.append(mk('h4','Najveći donatori (novčane donacije)'));
+ if(!top.length)stats.append(mk('p','Još nema novčanih donacija.','muted'));
+ else top.forEach((x,i)=>{const line=mk('div',String(i+1)+'. '+x.name+' · '+eurF(x.amount),'item');stats.append(line);});
+ s.append(stats);
  if(rows.length&&rows.some(x=>!x.kind)){s.append(mk('p','Pokreni donori-vrste.sql u Supabase SQL Editoru da bi novac i predmeti radili.','stats-error'));}
  if(rows.length&&!('member_id' in rows[0])){s.append(mk('p','Pokreni donori-clan.sql u Supabase SQL Editoru da bi se mogao odabrati član.','stats-error'));}
  if(rows.length&&!('full_name' in rows[0])){s.append(mk('p','Pokreni donori-puno-ime.sql u Supabase SQL Editoru da bi se mogli upisati puna imena članova.','stats-error'));}
