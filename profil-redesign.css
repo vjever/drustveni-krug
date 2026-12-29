@@ -1,0 +1,56 @@
+/* Profil – vizualni redizajn. Samo prezentacija; bez promjene logike. */
+body:has(#profil) main.wrap{max-width:1120px;padding-top:34px;padding-bottom:56px}
+body:has(#profil) main.wrap>h1{font-size:clamp(2rem,4vw,2.8rem);letter-spacing:-.04em;margin:8px 0 24px}
+body:has(#profil) #profil{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:18px;align-items:start}
+body:has(#profil) #profil>.stats-box{grid-column:span 6;min-width:0;margin:0;padding:22px 24px;border:1px solid rgba(151,139,255,.2);border-radius:20px;background:linear-gradient(145deg,rgba(28,34,65,.96),rgba(17,23,46,.98));box-shadow:0 12px 32px rgba(0,0,0,.18)}
+body:has(#profil) #profil>.stats-box:first-child{grid-column:1/-1;background:radial-gradient(ellipse at 92% 0%,rgba(124,92,255,.18),transparent 42%),linear-gradient(145deg,#20264a,#121a35);border-color:rgba(151,139,255,.34)}
+body:has(#profil) #profil>.stats-box h2{font-size:1.18rem;letter-spacing:-.02em;margin:0 0 14px;color:#f4f2ff}
+body:has(#profil) #profil>.stats-box:first-child h2{font-size:clamp(1.35rem,3vw,1.8rem);margin-bottom:8px}
+body:has(#profil) #profil>.stats-box p{line-height:1.7}
+body:has(#profil) #profil>.stats-box p.muted{color:#aeb9d8}
+body:has(#profil) #profil>.stats-box svg{max-width:100%;height:auto}
+body:has(#profil) #profil>.stats-box table{font-size:.9rem}
+body:has(#profil) #social-profile-card{grid-column:1/-1;position:relative;overflow:hidden;padding:26px 28px;background:radial-gradient(ellipse at 100% 0%,rgba(124,92,255,.2),transparent 38%),linear-gradient(135deg,#20264a 0%,#151d3a 58%,#12182f 100%);border:1px solid rgba(155,139,255,.42);border-radius:22px;box-shadow:0 16px 38px rgba(0,0,0,.22)}
+body:has(#profil) #social-profile-card:before{content:"";position:absolute;inset:0 auto 0 0;width:4px;background:linear-gradient(#a78bfa,#38d9b3)}
+body:has(#profil) #social-profile-card h2{font-size:1.35rem;margin:0 0 16px;letter-spacing:-.025em}
+body:has(#profil) #social-profile-card>p{max-width:850px;margin:10px 0;color:#d7def4;line-height:1.75}
+body:has(#profil) #social-profile-card>p:nth-of-type(2){display:inline-flex;align-items:center;gap:8px;margin:12px 0;padding:7px 12px;border:1px solid rgba(167,139,250,.35);border-radius:999px;background:rgba(124,92,255,.12);color:#d9ceff;font-size:.92rem}
+body:has(#profil) #social-profile-card>p:nth-of-type(2)::before{content:"♟";font-size:1rem}
+body:has(#profil) #social-profile-card>p:nth-of-type(3){display:inline-flex;align-items:center;margin:8px 8px 8px 0;padding:6px 11px;border:1px solid rgba(56,217,179,.28);border-radius:999px;background:rgba(56,217,179,.08);color:#9debd7;font-size:.85rem}
+body:has(#profil) #social-profile-card>p:has(span){display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+body:has(#profil) #social-profile-card>p>span{display:inline-flex;align-items:center;padding:6px 11px;border:1px solid rgba(167,139,250,.25);border-radius:999px;background:rgba(255,255,255,.055);color:#d9def3;font-size:.84rem;line-height:1.4}
+body:has(#profil) #social-profile-card details{margin-top:20px!important;padding-top:16px;border-top:1px solid rgba(180,190,225,.15)}
+body:has(#profil) #social-profile-card details>summary{display:inline-flex;align-items:center;gap:8px;padding:10px 16px;border:1px solid rgba(167,139,250,.38);border-radius:11px;background:rgba(124,92,255,.16);color:#e8e1ff;font-weight:650;cursor:pointer;transition:background .18s,border-color .18s}
+body:has(#profil) #social-profile-card details>summary:hover{background:rgba(124,92,255,.27);border-color:rgba(167,139,250,.7)}
+body:has(#profil) #social-profile-card form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 18px;margin-top:16px}
+body:has(#profil) #social-profile-card form>label{margin:0;color:#d5dcf3;font-weight:600}
+body:has(#profil) #social-profile-card form>label:first-child,body:has(#profil) #social-profile-card form>label:nth-child(3),body:has(#profil) #social-profile-card form>label:nth-child(4){grid-column:1/-1}
+body:has(#profil) #social-profile-card form textarea{min-height:110px}
+body:has(#profil) #social-profile-card form input:not([type=checkbox]),body:has(#profil) #social-profile-card form textarea{background:#0d142b;border-color:#46527b}
+body:has(#profil) #social-profile-card form label.check{display:inline-flex;align-items:center;gap:8px;margin:5px 12px 5px 0;padding:6px 10px;border:1px solid rgba(170,181,212,.18);border-radius:9px;background:rgba(255,255,255,.035);font-weight:400}
+body:has(#profil) #social-profile-card form label.check input{width:auto;margin:0;accent-color:#9b87ff}
+body:has(#profil) #social-profile-card form button[type=submit]{justify-self:start;margin:4px 0}
+body:has(#profil) #social-profile-card form .muted{align-self:center}
+body:has(#profil) #znacke>.stats-box{margin:20px 0;padding:24px;border:1px solid rgba(151,139,255,.22);border-radius:20px;background:linear-gradient(145deg,#1b2241,#121a34);box-shadow:0 12px 32px rgba(0,0,0,.16)}
+body:has(#profil) #znacke .stats-box>h2{font-size:1.3rem;margin:0 0 6px}
+body:has(#profil) #znacke .stats-box>p.muted{margin:0 0 16px;color:#aeb9d8}
+body:has(#profil) #znacke .stats-box>div[style*="display:grid"]>div{min-height:116px;display:flex;flex-direction:column;justify-content:space-between;gap:8px;padding:14px!important;border-radius:14px!important;background:linear-gradient(145deg,rgba(39,48,82,.9),rgba(25,33,60,.95))!important;box-shadow:inset 0 1px rgba(255,255,255,.04);transition:transform .18s,border-color .18s}
+body:has(#profil) #znacke .stats-box>div[style*="display:grid"]>div:hover{transform:translateY(-2px)}
+body:has(#profil) #znacke .stats-box>div[style*="display:grid"]>div strong{color:#f0efff;font-size:.94rem}
+body:has(#profil) #znacke .stats-box>div[style*="display:grid"]>div .muted{font-size:.8rem!important;color:#aeb9d8}
+body:has(#profil) #znacke .stats-box>button{margin-top:18px}
+body:has(#profil) #obavijesti>.stats-box{border-radius:18px}
+body:has(#profil) #profil>.btn{grid-column:1/-1;justify-self:start}
+@media(max-width:760px){
+ body:has(#profil) #profil{grid-template-columns:1fr;gap:14px}
+ body:has(#profil) #profil>.stats-box,body:has(#profil) #profil>.stats-box:first-child,body:has(#profil) #social-profile-card{grid-column:1/-1}
+ body:has(#profil) #social-profile-card{padding:22px 19px}
+ body:has(#profil) #social-profile-card form{grid-template-columns:1fr}
+ body:has(#profil) #social-profile-card form>label{grid-column:1/-1}
+ body:has(#profil) #znacke .stats-box{padding:19px}
+}
+@media(max-width:430px){
+ body:has(#profil) main.wrap{padding-left:14px;padding-right:14px}
+ body:has(#profil) #profil>.stats-box{padding:18px}
+ body:has(#profil) #znacke .stats-box>div[style*="display:grid"]{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+}
