@@ -5,6 +5,9 @@ if(!sec)return;
 const st=document.createElement('style');
 st.textContent='.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;margin:14px 0 22px}.kpi{background:#0e1427;border:1px solid #343e61;border-radius:14px;padding:16px}.kpi b{display:block;font-size:1.6rem;line-height:1.25;color:#fff;overflow-wrap:anywhere}.kpi span{color:#aab5d4;font-size:.85rem}.kpi small{display:block;color:#7ae3c6;margin-top:4px}.kpi.click{cursor:pointer}.kpi.click:hover{border-color:#7058e8}.charts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-bottom:22px}.chart-box{background:#0e1427;border:1px solid #343e61;border-radius:14px;padding:14px}.chart-box h3{margin:0 0 10px;font-size:1rem}.chart-wrap{position:relative;height:280px}.chart-empty{color:#aab5d4;margin:0}@media(max-width:800px){.charts{grid-template-columns:1fr}}';
 document.head.append(st);
+const upStyle=document.createElement('style');
+upStyle.textContent='.upcoming-admin{margin:28px 0}.upcoming-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.upcoming-heading h2{margin-bottom:4px}.upcoming-heading p{margin-top:0}.upcoming-count{background:#252d4a;border:1px solid #414d72;border-radius:999px;padding:5px 11px;color:#cbd5f3;font-size:.85rem}.upcoming-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:12px}.upcoming-card{background:#0e1427;border:1px solid #343e61;border-radius:13px;padding:15px;min-width:0}.upcoming-card.is-full{border-color:#9a5260}.upcoming-card h3{margin:0 0 5px;font-size:1.05rem;overflow-wrap:anywhere}.upcoming-meta{color:#aab5d4;font-size:.88rem;margin:0 0 12px}.upcoming-status{display:flex;justify-content:space-between;gap:8px;align-items:center;font-size:.88rem;margin:10px 0 7px}.upcoming-bar{height:8px;background:#28314e;border-radius:99px;overflow:hidden}.upcoming-bar i{display:block;height:100%;background:#26a88c;border-radius:99px}.upcoming-card.is-full .upcoming-bar i{background:#d36a78}.upcoming-foot{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px}.upcoming-tag{font-size:.76rem;color:#c4cdea;background:#252d4a;border-radius:6px;padding:3px 7px}.upcoming-tag.full{color:#ffd7dc;background:#512b38}@media(max-width:600px){.upcoming-list{grid-template-columns:1fr}}';
+document.head.append(upStyle);
 let loaded=false,busy=false,charts=[];
 const iso=d=>new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10);
 const fmt=d=>String(d).slice(8,10)+'.'+String(d).slice(5,7)+'.';
@@ -29,6 +32,7 @@ const evAt=e=>new Date(e.event_date+'T'+String(e.event_time).slice(0,5)+':00');
 const sorted=[...events].sort((a,b)=>evAt(a)-evAt(b));
 const upcoming=sorted.filter(e=>evAt(e)>=now);
 const taken={};signups.forEach(s=>{taken[s.event_id]=(taken[s.event_id]||0)+Number(s.party_size||1);});
+renderUpcoming(events,taken);
 const gname=new Map(games.map(g=>[g.id,g.name]));
 const pending=requests.filter(r=>r.status==='pending').length;
 const limit=new Date(now.getTime()+30*864e5);
@@ -68,6 +72,35 @@ if(!events.length&&!requests.length)none('ch-days','Nema podataka.');else draw('
 loaded=true;
 }catch(e){kp.textContent='Pregled nije učitan: '+e.message;}
 finally{busy=false;}
+}
+function renderUpcoming(events,taken){
+const root=$('upcoming-list'),count=$('upcoming-count');if(!root)return;
+const now=new Date(),up=events.filter(e=>new Date(e.event_date+'T'+String(e.event_time).slice(0,5)+':00')>=now).sort((a,b)=>new Date(a.event_date+'T'+String(a.event_time).slice(0,5))-new Date(b.event_date+'T'+String(b.event_time).slice(0,5)));
+const shown=up.slice(0,10);count.textContent=up.length+' nadolazećih';root.replaceChildren();
+if(!shown.length){const p=document.createElement('p');p.className='muted';p.textContent='Nema zakazanih nadolazećih događaja.';root.append(p);return;}
+const dateFmt=new Intl.DateTimeFormat('hr-HR',{weekday:'short',day:'numeric',month:'short',year:'numeric'});
+for(const ev of shown){
+ const total=Number(taken[ev.id]||0),cap=ev.capacity==null?null:Number(ev.capacity),full=cap!==null&&total>=cap,left=cap===null?null:Math.max(0,cap-total),pct=cap?Math.min(100,Math.round(total/cap*100)):0;
+ const card=document.createElement('article');card.className='upcoming-card'+(full?' is-full':'');
+ const title=document.createElement('h3');title.textContent=ev.title;
+ const meta=document.createElement('p');meta.className='upcoming-meta';meta.textContent=dateFmt.format(new Date(ev.event_date+'T12:00:00'))+' · '+String(ev.event_time).slice(0,5)+' · '+(ev.location||'Lokacija nije navedena');
+ const status=document.createElement('div');status.className='upcoming-status';
+ const amount=document.createElement('strong');amount.textContent=cap===null?total+' prijavljenih':total+' / '+cap+' osoba';
+ const remaining=document.createElement('span');remaining.textContent=cap===null?'Bez ograničenja':(full?'Popunjeno':'Slobodno: '+left);
+ status.append(amount,remaining);
+ const bar=document.createElement('div');bar.className='upcoming-bar';const fill=document.createElement('i');fill.style.width=(cap===null?0:pct)+'%';bar.append(fill);
+ const foot=document.createElement('div');foot.className='upcoming-foot';
+ const tag=document.createElement('span');tag.className='upcoming-tag'+(full?' full':'');tag.textContent=ev.is_private?'Privatni događaj':(full?'Nema slobodnih mjesta':cap===null?'Otvorene prijave':left+' slobodnih mjesta');
+ const btn=document.createElement('button');btn.type='button';btn.className='btn secondary';btn.textContent='Prijave';
+ btn.addEventListener('click',()=>{
+  const tab=document.querySelector('[data-tab="events"]');if(tab)tab.click();
+  const row=Array.from(document.querySelectorAll('#event-list [data-event-id]')).find(x=>x.dataset.eventId===String(ev.id));
+  const action=row&&Array.from(row.querySelectorAll('button')).find(b=>b.textContent.trim()==='Prijave');
+  if(action)action.click();
+ });
+ foot.append(tag,btn);card.append(title,meta,status,bar,foot);root.append(card);
+}
+if(up.length>shown.length){const more=document.createElement('p');more.className='muted';more.textContent='Prikazano je prvih '+shown.length+' događaja. Ostale pronađi u tabu Događaji.';root.append(more);}
 }
 function download(name,text,type){const b=new Blob([text],{type});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);}
 const cell=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
