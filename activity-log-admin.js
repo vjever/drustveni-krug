@@ -6,7 +6,8 @@
  const mk=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n;};
  const section=mk('section',null,'panel hidden');section.id='activity-log-section';
  const btn=mk('button','Dnevnik aktivnosti','btn secondary');btn.type='button';btn.dataset.tab='activity-log';
- tabs.append(btn);panel.append(section);
+ const gallery=document.createElement('a');gallery.className='btn secondary';gallery.href='galerija-admin.html';gallery.textContent='Galerija (slike i videi)';
+ tabs.append(gallery,btn);panel.append(section);
  let rows=[];
  const style=document.createElement('style');
  style.textContent='#activity-log-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:14px 0}#activity-log-list .activity-row{border:1px solid #343e61;border-radius:12px;padding:12px;margin:8px 0;background:#0e1427}#activity-log-list summary{cursor:pointer;display:flex;flex-wrap:wrap;gap:8px;align-items:center}#activity-log-list pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#090f20;padding:12px;border-radius:8px;max-height:360px;overflow:auto;color:#dce4ff;font-size:.8rem}#activity-log-list .activity-meta{color:#aab5d4;font-size:.82rem}';
