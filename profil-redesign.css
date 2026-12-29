@@ -16,8 +16,8 @@ body:has(#profil) #social-profile-card h2{font-size:1.35rem;margin:0 0 16px;lett
 body:has(#profil) #social-profile-card>p{max-width:850px;margin:10px 0;color:#d7def4;line-height:1.75}
 body:has(#profil) #social-profile-card>p:nth-of-type(2){display:inline-flex;align-items:center;gap:8px;margin:12px 0;padding:7px 12px;border:1px solid rgba(167,139,250,.35);border-radius:999px;background:rgba(124,92,255,.12);color:#d9ceff;font-size:.92rem}
 body:has(#profil) #social-profile-card>p:nth-of-type(2)::before{content:"♟";font-size:1rem}
-body:has(#profil) #social-profile-card>p:nth-of-type(3){display:inline-flex;align-items:center;margin:8px 8px 8px 0;padding:6px 11px;border:1px solid rgba(56,217,179,.28);border-radius:999px;background:rgba(56,217,179,.08);color:#9debd7;font-size:.85rem}
-body:has(#profil) #social-profile-card>p:has(span){display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+body:has(#profil) #social-profile-card>p.muted{display:inline-flex;align-items:center;margin:8px 8px 8px 0;padding:6px 11px;border:1px solid rgba(56,217,179,.28);border-radius:999px;background:rgba(56,217,179,.08);color:#9debd7;font-size:.85rem}
+body:has(#profil) #social-profile-card>p:has(span){display:flex;flex-wrap:wrap;gap:8px;margin-top:16px;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none}
 body:has(#profil) #social-profile-card>p>span{display:inline-flex;align-items:center;padding:6px 11px;border:1px solid rgba(167,139,250,.25);border-radius:999px;background:rgba(255,255,255,.055);color:#d9def3;font-size:.84rem;line-height:1.4}
 body:has(#profil) #social-profile-card details{margin-top:20px!important;padding-top:16px;border-top:1px solid rgba(180,190,225,.15)}
 body:has(#profil) #social-profile-card details>summary{display:inline-flex;align-items:center;gap:8px;padding:10px 16px;border:1px solid rgba(167,139,250,.38);border-radius:11px;background:rgba(124,92,255,.16);color:#e8e1ff;font-weight:650;cursor:pointer;transition:background .18s,border-color .18s}
