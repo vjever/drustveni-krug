@@ -96,7 +96,14 @@
   if(key==='members'||key==='matches'||key==='gallery')loadFrame(key);
   if(key==='overview'&&typeof window.dkAdminRefreshOverview==='function')window.dkAdminRefreshOverview();
  }
- tabs.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>show(b.dataset.tab)));
+ tabs.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>{
+  const key=b.dataset.tab;
+  if(key!=='members'&&key!=='matches'&&key!=='gallery'){
+   members.section.classList.add('hidden');
+   gallery.section.classList.add('hidden');
+  }
+  show(key);
+ }));
  const observer=new MutationObserver(()=>{
   if(app.classList.contains('hidden')){
    [members.frame,gallery.frame].forEach(frame=>{
