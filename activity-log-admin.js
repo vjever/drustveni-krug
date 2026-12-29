@@ -38,7 +38,7 @@
   });
   status.textContent='Prikazano '+filtered.length+' od '+rows.length+' aktivnosti (najviše 500 najnovijih).';
  }
- [actor,table,action,from,to].forEach(x=>x.addEventListener(x.tagName==='SELECT'?'change':'input',render));
+ [date,table,action].forEach(x=>x.addEventListener(x.tagName==='SELECT'?'change':'input',render));
  async function load(){
   status.textContent='Učitavanje…';refresh.disabled=true;
   try{
