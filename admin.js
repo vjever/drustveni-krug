@@ -2,7 +2,7 @@
 let db=null;const $=id=>document.getElementById(id);const status=$('status');
 function message(text,type='ok'){status.innerHTML='';const d=document.createElement('div');d.className='status '+type;d.textContent=text;status.append(d);}
 function safe(tag,text,cls){const n=document.createElement(tag);n.textContent=text;if(cls)n.className=cls;return n;}
-function ready(){const u=window.SUPABASE_URL,k=window.SUPABASE_PUBLISHABLE_KEY;if(!u||!k||u.includes('PASTE_')||k.includes('PASTE_')){$('setup-warning').classList.remove('hidden');return false}db=window.supabase.createClient(u,k,{auth:{storage:window.sessionStorage}});return true;}
+function ready(){const u=window.SUPABASE_URL,k=window.SUPABASE_PUBLISHABLE_KEY;if(!u||!k||u.includes('PASTE_')||k.includes('PASTE_')){$('setup-warning').classList.remove('hidden');return false}db=window.supabase.createClient(u,k,{auth:{storage:window.sessionStorage}});window.dkAdminDb=db;return true;}
 function val(id){return $(id).value.trim()}
 function resetGame(){$('game-form').reset();$('game-id').value='';$('game-form-title').textContent='Dodaj igru';$('cancel-game').classList.add('hidden');}
 function resetEvent(){$('event-form').reset();$('event-id').value='';$('event-location').value='Put malog Balana 6, 21000 Trogir';$('event-contact').value='gordan.belas@gmail.com';$('event-capacity').value='';$('event-form-title').textContent='Dodaj događaj';$('cancel-event').classList.add('hidden');}

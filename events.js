@@ -106,7 +106,7 @@
   if(!data.length){root.append(el('p','Trenutačno nema javno dostupnih događaja.'));return;}
   await refresh();
   for(const event of data){
-   const card=el('article','');card.className='card event';
+   const card=el('article','');card.className='card event';card.dataset.eventId=String(event.id);card.dataset.private=String(!!event.is_private);
    const stamp=el('time','');stamp.className='date';
    const date=new Date(event.event_date+'T12:00:00');
    stamp.textContent=date.toLocaleDateString('hr-HR',{weekday:'long',day:'numeric',month:'long',year:'numeric'})+' · '+String(event.event_time).slice(0,5);

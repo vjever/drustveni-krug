@@ -7,7 +7,7 @@
  const slug=s=>String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
  function enhance(card){
   if(card.dataset.shared)return;
-  const cal=card.querySelector('.ev-cal');if(!cal)return;
+  const cal=card.querySelector('.ev-cal');if(!cal||card.dataset.private==='true')return;
   card.dataset.shared='1';
   const t=card.querySelector('time'),h=card.querySelector('h2');
   const title=h?h.textContent:'Događaj';
@@ -15,7 +15,7 @@
   const locP=[...card.querySelectorAll('p')].find(p=>p.textContent.startsWith('Lokacija:'));
   const id='d-'+slug((t&&t.dateTime||'')+'-'+title);
   card.id=id;
-  const url=location.origin+location.pathname+'#'+id;
+  const url=card.dataset.eventId?'https://caehyhsqthygcsnuoeiy.supabase.co/functions/v1/event-share?id='+encodeURIComponent(card.dataset.eventId):location.origin+location.pathname+'#'+id;
   const text=title+'\n'+when+(locP?'\n'+locP.textContent:'')+'\nDruštveni krug';
   const full=text+'\n'+url;
   const wrap=document.createElement('div');wrap.className='sh-wrap';
