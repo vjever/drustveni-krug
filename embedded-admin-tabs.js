@@ -17,7 +17,6 @@
  const createFramePanel=(id,title,src)=>{
   const section=document.createElement('section');
   section.id=id;section.className='panel hidden';
-  const heading=document.createElement('h2');heading.textContent=title;
   const frame=document.createElement('iframe');
   frame.title=title;frame.loading='lazy';frame.src='about:blank';
   frame.dataset.src=src;frame.dataset.loaded='false';
@@ -47,7 +46,7 @@
     frame.contentWindow.addEventListener('resize',resize);
    }catch(e){console.warn('Ugrađeni admin okvir nije moguće prilagoditi:',e);}
   });
-  section.append(heading,frame);app.append(section);
+  section.append(frame);app.append(section);
   return {section,frame};
  };
  const members=createFramePanel('members-embed-section','Članovi','rezultati-admin.html#members');
@@ -72,7 +71,8 @@
   if(frame.dataset.loaded!=='true'){
    frame.dataset.loaded='true';frame.src=target;
   }else if(key==='matches'||key==='members'){
-   try{frame.contentWindow.location.hash=key;}catch(e){frame.src=target;}
+   // Unutarnja stranica inicijalizira karticu na DOMContentLoaded; hashchange sam po sebi nije dovoljan.
+   frame.src=target;
   }
  }
  function show(key){
