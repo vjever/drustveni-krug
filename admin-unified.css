@@ -1,0 +1,33 @@
+/* Zajednički vizualni sustav administracije Društvenog kruga */
+:root{color-scheme:dark;--dk-bg:#0d1020;--dk-panel:#171d35;--dk-panel-alt:#141a30;--dk-border:#343e61;--dk-text:#eef1ff;--dk-muted:#aab5d4;--dk-accent:#7058e8;--dk-secondary:#303a5c;--dk-danger:#8c3548}
+body{background:var(--dk-bg);color:var(--dk-text)}
+h1,h2,h3,h4{color:var(--dk-text);letter-spacing:-.015em}
+.panel,.card,.stats-box{background:var(--dk-panel);border:1px solid var(--dk-border);border-radius:16px}
+.muted{color:var(--dk-muted)}
+input,select,textarea{background:#0e1427;color:var(--dk-text);border:1px solid #465273;border-radius:9px}
+input:hover,select:hover,textarea:hover{border-color:#68749a}
+button,.btn{border-radius:9px;font-weight:650;transition:background .15s,border-color .15s,transform .15s}
+.btn,.stats-wrap button{background:var(--dk-accent);color:#fff}
+.btn.secondary,.stats-wrap a.btn,.stats-wrap #member-cancel,.stats-wrap #match-cancel,.stats-wrap #add-player,.stats-wrap #logout{background:var(--dk-secondary)}
+.btn.danger,.stats-wrap .danger{background:var(--dk-danger)}
+.btn:hover,.stats-wrap button:hover{filter:brightness(1.12)}
+.item,.history-entry{border:1px solid var(--dk-border);border-radius:12px;background:var(--dk-panel-alt);padding:12px 14px;margin:9px 0;gap:12px}
+.item>div:first-child,.history-entry>div:first-child{min-width:0}
+.item>div:last-child{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:6px}
+.item .btn,.history-entry .btn{margin:0}
+details{border:1px solid var(--dk-border);border-radius:12px;background:var(--dk-panel-alt);padding:12px 14px}
+details>summary{cursor:pointer;color:var(--dk-text);font-weight:600}
+details[open]>summary{margin-bottom:10px}
+.tabs{display:flex;flex-wrap:wrap;gap:8px}
+.tabs button{margin:0}
+.stats-nav{align-items:center}
+.stats-wrap{max-width:1100px}
+.stats-wrap table{border-collapse:separate;border-spacing:0;overflow:hidden;border:1px solid var(--dk-border);border-radius:12px}
+.stats-wrap th{background:#222a48;color:#fff}
+.stats-wrap td{background:var(--dk-panel-alt)}
+.stats-wrap th,.stats-wrap td{border-bottom:1px solid #303a58}
+.status,.stats-error,.stats-ok{border:1px solid transparent;border-radius:10px}
+.status.error,.stats-error{background:#49232d;border-color:#824352;color:#ffd4d4}
+.status.ok,.stats-ok{background:#183a33;border-color:#286052;color:#c8ffeb}
+:focus-visible{outline:3px solid #35d9b6!important;outline-offset:3px}
+@media(max-width:650px){.item{align-items:stretch;flex-direction:column}.item>div:last-child{justify-content:flex-start}.panel,.card,.stats-box{padding:16px}.stats-wrap{padding:22px 14px}.tabs{overflow-x:auto;flex-wrap:nowrap}.tabs button{white-space:nowrap}.stats-scroll{max-width:100%;overflow-x:auto}}
