@@ -7,7 +7,7 @@ const st=document.createElement('style');st.textContent='details.zl>summary{list
 const hideEls=[toolbar,document.querySelector('.results'),games,document.getElementById('error')].filter(Boolean);
 const bar=mk('div',null,'tabs');
 const bZ=mk('button','Zbirka','btn active'),bW=mk('button','Lista želja','btn secondary'),bA=mk('button','Alati za večer','btn secondary');
-bZ.type='button';bW.type='button';bA.type='button';bar.append(bZ,bW,bA);bar.hidden=true;toolbar.before(bar);
+bZ.type='button';bW.type='button';bA.type='button';bar.append(bZ,bW,bA);bar.hidden=true;const toolsHost=document.getElementById('alati');if(toolsHost)toolsHost.before(bar);else toolbar.before(bar);
 const sec=mk('section');sec.id='zelje';sec.hidden=true;main.append(sec);
 const gl=n=>n+' '+(n%10===1&&n%100!==11?'glas':(n%10>=2&&n%10<=4&&(n%100<10||n%100>=20)?'glasa':'glasova'));
 const ERR={NOT_LOGGED_IN:'Prijavi se za sudjelovanje.',BAD_TITLE:'Naziv mora imati 2 do 120 znakova.',BAD_URL:'Poveznica mora počinjati s http:// ili https://.',BAD_NOTE:'Napomena može imati najviše 300 znakova.',LIMIT:'Možeš imati najviše 3 aktivna prijedloga.',DUPLICATE:'Ta igra je već na listi. Glasaj za nju.',ALREADY_OWNED:'Tu igru već imamo u zbirci.',WISH_CLOSED:'Ova želja je već zatvorena.'};
