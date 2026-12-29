@@ -6,22 +6,25 @@ const mk=(t,x,c)=>{const n=document.createElement(t);if(x!=null)n.textContent=x;
 const st=document.createElement('style');st.textContent='details.zl>summary{list-style:none;display:inline-block;cursor:pointer;margin:0}details.zl>summary::-webkit-details-marker{display:none}';document.head.append(st);
 const hideEls=[toolbar,document.querySelector('.results'),games,document.getElementById('error')].filter(Boolean);
 const bar=mk('div',null,'tabs');
-const bZ=mk('button','Zbirka','btn active'),bW=mk('button','Lista želja','btn secondary');
-bZ.type='button';bW.type='button';bar.append(bZ,bW);bar.hidden=true;toolbar.before(bar);
+const bZ=mk('button','Zbirka','btn active'),bW=mk('button','Lista želja','btn secondary'),bA=mk('button','Alati za večer','btn secondary');
+bZ.type='button';bW.type='button';bA.type='button';bar.append(bZ,bW,bA);bar.hidden=true;const toolsHost=document.getElementById('alati');if(toolsHost)toolsHost.before(bar);else toolbar.before(bar);
 const sec=mk('section');sec.id='zelje';sec.hidden=true;main.append(sec);
 const gl=n=>n+' '+(n%10===1&&n%100!==11?'glas':(n%10>=2&&n%10<=4&&(n%100<10||n%100>=20)?'glasa':'glasova'));
 const ERR={NOT_LOGGED_IN:'Prijavi se za sudjelovanje.',BAD_TITLE:'Naziv mora imati 2 do 120 znakova.',BAD_URL:'Poveznica mora počinjati s http:// ili https://.',BAD_NOTE:'Napomena može imati najviše 300 znakova.',LIMIT:'Možeš imati najviše 3 aktivna prijedloga.',DUPLICATE:'Ta igra je već na listi. Glasaj za nju.',ALREADY_OWNED:'Tu igru već imamo u zbirci.',WISH_CLOSED:'Ova želja je već zatvorena.'};
 const err=m=>{for(const k in ERR)if(String(m).includes(k))return ERR[k];return 'Nije uspjelo. Pokušaj ponovno.';};
-let on=false,flash='',formOpen=false;
-function show(w){
- on=w;
- bZ.classList.toggle('active',!w);bZ.classList.toggle('secondary',w);
- bW.classList.toggle('active',w);bW.classList.toggle('secondary',!w);
- hideEls.forEach(e=>{e.style.display=w?'none':'';});
- sec.hidden=!w;
- if(w)load(true);
+let mode='collection',flash='',formOpen=false;
+const tools=document.getElementById('alati');
+if(tools)tools.style.display='none';
+function show(next){
+ mode=next;
+ const collection=mode==='collection',wish=mode==='wish',evening=mode==='tools';
+ [[bZ,collection],[bW,wish],[bA,evening]].forEach(([b,active])=>{b.classList.toggle('active',active);b.classList.toggle('secondary',!active);});
+ hideEls.forEach(e=>{e.style.display=collection?'':'';});
+ sec.hidden=!wish;
+ if(tools)tools.style.display=evening?'':'none';
+ if(wish)load(true);
 }
-bZ.onclick=()=>show(false);bW.onclick=()=>show(true);
+bZ.onclick=()=>show('collection');bW.onclick=()=>show('wish');bA.onclick=()=>show('tools');
 async function load(first){
  const sb=window.dkSb;
  if(first)sec.replaceChildren(mk('h2','Lista želja'),mk('p','Učitavam…','muted'));
@@ -82,12 +85,12 @@ function render(rows){
 }
 function apply(){
  const u=window.DKUser;
- if(u){bar.hidden=false;if(!apply.done){apply.done=true;if(location.hash==='#zelje')show(true);}}
- else{bar.hidden=true;if(on)show(false);sec.replaceChildren();}
+ if(u){bar.hidden=false;bW.hidden=false;if(!apply.done){apply.done=true;if(location.hash==='#zelje')show('wish');}}
+ else{bar.hidden=false;bW.hidden=true;if(mode==='wish')show('collection');sec.replaceChildren();}
 }
 let tries=0;
 (function wait(){
- if(window.dkSb&&window.DKUser!==undefined){apply();window.addEventListener('dk-auth',()=>{apply();if(window.DKUser&&on)load(false);});}
+ if(window.dkSb&&window.DKUser!==undefined){apply();window.addEventListener('dk-auth',()=>{apply();if(window.DKUser&&mode==='wish')load(false);});}
  else if(tries++<100)setTimeout(wait,100);
 })();
 })();
