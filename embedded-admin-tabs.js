@@ -28,6 +28,12 @@
     const doc=frame.contentDocument;
     if(!doc)return;
     doc.querySelectorAll('a[href="admin.html"]').forEach(a=>a.target='_top');
+    // U ugrađenim prikazima glavna administracija već prikazuje navigaciju i prijavu.
+    const compact=document.createElement('style');
+    compact.textContent=frame.dataset.src.startsWith('galerija-admin.html')
+     ? 'body>header,body>footer{display:none!important} main.wrap>h1{display:none!important} main.wrap{padding-top:0!important}'
+     : '.stats-nav,.stats-wrap>h1,#app>.tabs,#members-tab-panel>p{display:none!important} .stats-wrap{padding-top:0!important}';
+    doc.head.append(compact);
     const resize=()=>{
      const h=Math.max(850,doc.documentElement.scrollHeight,doc.body?doc.body.scrollHeight:0);
      frame.style.height=h+'px';
