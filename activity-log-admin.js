@@ -14,26 +14,23 @@
  const title=mk('h2','Dnevnik aktivnosti');
  const intro=mk('p','Evidencija administratorskih promjena u događajima, prijavama, igrama, članovima, partijama, rezultatima, zahtjevima i donacijama. Osobni i kontaktni podaci iz zapisa izostavljeni su iz dnevnika.','muted');
  const filters=mk('div');filters.id='activity-log-filters';
- const actor=mk('input');actor.type='search';actor.placeholder='Filtriraj po ID-u administratora…';
+ const date=mk('input');date.type='date';date.setAttribute('aria-label','Datum aktivnosti');date.title='Prikaži aktivnosti na odabrani datum';
  const table=mk('select');['Sve tablice','events','event_signups','event_attendance','games','members','member_accounts','member_profiles','matches','match_results','event_requests','game_wishes','game_wish_votes','donors','donation_goals'].forEach(v=>table.append(Object.assign(mk('option',v),{value:v==='Sve tablice'?'':v})));
  const action=mk('select');[['Sve radnje',''],['Dodavanje','INSERT'],['Izmjena','UPDATE'],['Brisanje','DELETE']].forEach(([t,v])=>action.append(Object.assign(mk('option',t),{value:v})));
- const from=mk('input');from.type='date';from.setAttribute('aria-label','Od datuma');
- const to=mk('input');to.type='date';to.setAttribute('aria-label','Do datuma');
- [actor,table,action,from,to].forEach(x=>{x.style.cssText='width:100%;padding:10px;border-radius:8px;background:#0e1427;color:#fff;border:1px solid #343e61';filters.append(x);});
+ [date,table,action].forEach(x=>{x.style.cssText='width:100%;padding:10px;border-radius:8px;background:#0e1427;color:#fff;border:1px solid #343e61';filters.append(x);});
  const refresh=mk('button','Osvježi','btn secondary');refresh.type='button';
  const status=mk('p','Dnevnik se učitava kada ga otvoriš.','muted'),list=mk('div');list.id='activity-log-list';
  section.append(title,intro,filters,refresh,status,list);
  function fmt(v){return v?new Date(v).toLocaleString('hr-HR'):'—';}
  function render(){
-  const q=actor.value.trim().toLowerCase(),t=table.value,a=action.value;
-  const start=from.value?new Date(from.value+'T00:00:00'):null,end=to.value?new Date(to.value+'T23:59:59.999'):null;
-  const filtered=rows.filter(r=>(!q||String(r.actor_user_id||'').toLowerCase().includes(q))&&(!t||r.table_name===t)&&(!a||r.action===a)&&(!start||new Date(r.created_at)>=start)&&(!end||new Date(r.created_at)<=end));
+  const selectedDate=date.value,t=table.value,a=action.value;
+  const filtered=rows.filter(r=>(!selectedDate||String(r.created_at).slice(0,10)===selectedDate)&&(!t||r.table_name===t)&&(!a||r.action===a));
   list.replaceChildren();
   if(!filtered.length){list.append(mk('p','Nema aktivnosti za odabrane filtre.','muted'));status.textContent='Prikazano 0 od '+rows.length+' aktivnosti.';return;}
   filtered.forEach(r=>{
    const d=mk('details',null,'activity-row'),sum=mk('summary');
    const label=r.action==='INSERT'?'Dodano':r.action==='UPDATE'?'Izmijenjeno':'Obrisano';
-   sum.append(mk('strong',label),mk('span',r.table_name),mk('span','· Admin: '+(r.actor_user_id||'nepoznat')),mk('span','· '+fmt(r.created_at)));
+   sum.append(mk('strong',label),mk('span',r.table_name),mk('span','· '+fmt(r.created_at)));
    const meta=mk('p','Identifikator zapisa: '+(r.record_id||'—'),'activity-meta');d.append(sum,meta);
    if(r.old_data){d.append(mk('h4','Prije'),mk('pre',JSON.stringify(r.old_data,null,2)));}
    if(r.new_data){d.append(mk('h4','Poslije'),mk('pre',JSON.stringify(r.new_data,null,2)));}
