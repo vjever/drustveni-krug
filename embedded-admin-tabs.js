@@ -33,6 +33,7 @@
      ? 'body>header,body>footer{display:none!important} main.wrap>h1{display:none!important} main.wrap{padding-top:0!important}'
      : '.stats-nav,.stats-wrap>h1,#app>.tabs,#members-tab-panel>p{display:none!important} .stats-wrap{padding-top:0!important}';
     doc.head.append(compact);
+    if(active==='members'||active==='matches')syncInnerTab(active);
     const resize=()=>{
      const h=Math.max(850,doc.documentElement.scrollHeight,doc.body?doc.body.scrollHeight:0);
      frame.style.height=h+'px';
@@ -64,6 +65,14 @@
  };
  const frames={members:members.frame,matches:members.frame,gallery:gallery.frame};
  let active='';
+ function syncInnerTab(key){
+  if(key!=='members'&&key!=='matches')return;
+  try{
+   const frame=frames[key];
+   const button=frame.contentDocument&&frame.contentDocument.querySelector('[data-admin-view="'+key+'"]');
+   if(button)button.click();
+  }catch(e){console.warn('Nije moguće promijeniti ugrađenu karticu:',e);}
+ }
  function loadFrame(key){
   const frame=frames[key];
   if(!frame)return;
@@ -71,8 +80,7 @@
   if(frame.dataset.loaded!=='true'){
    frame.dataset.loaded='true';frame.src=target;
   }else if(key==='matches'||key==='members'){
-   // Unutarnja stranica inicijalizira karticu na DOMContentLoaded; hashchange sam po sebi nije dovoljan.
-   frame.src=target;
+   syncInnerTab(key);
   }
  }
  function show(key){
