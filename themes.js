@@ -2,7 +2,6 @@
 (()=>{
 const THEMES=[
  {id:'dark',name:'Tamna',sw:['#0d1020','#7058e8','#26d0a8'],g:0},
- {id:'light',name:'Svijetla',sw:['#f3f5fb','#6a50e0','#14b894'],g:0},
  {id:'neutral',name:'Neutralna (siva)',sw:['#1d1d1f','#5f6670','#b4bac2'],g:0},
  {id:'tm',name:'Terraforming Mars',sw:['#1b0b06','#d2561f','#ffb066'],g:1},
  {id:'brass',name:'Brass: Birmingham',sw:['#1c1712','#96592a','#d9a65a'],g:1},
