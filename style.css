@@ -24,9 +24,46 @@ header{position:sticky;top:0;z-index:50;background:rgba(18,22,42,.78);-webkit-ba
 .nav .brand{flex:1;min-width:0}
 }
 
-/* Naslovnice igara: samo za potvrđene naslove; ostale kartice ostaju nepromijenjene. */
-.game--cover{position:relative;isolation:isolate;overflow:hidden;background-color:#171d35;background-image:linear-gradient(180deg,rgba(10,13,28,.58) 0%,rgba(10,13,28,.78) 52%,rgba(10,13,28,.97) 100%),var(--game-cover);background-position:center;background-size:cover;background-repeat:no-repeat;border-color:rgba(167,139,250,.38);box-shadow:0 10px 28px rgba(0,0,0,.2)}
-.game--cover>*{position:relative;z-index:1}
-.game--cover h2,.game--cover .meta,.game--cover p,.game--cover .expansions{color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.8)}
-.game--cover .tag{background:rgba(25,20,48,.82);border:1px solid rgba(220,210,255,.25)}
-.game--cover .learning{background:rgba(81,58,34,.9)}
+/* Naslovnice igara: izolirani izgled, neovisan o aktivnoj temi. */
+.game.game--cover{
+  --cover-text:#fff;
+  position:relative;
+  isolation:isolate;
+  overflow:hidden;
+  color:var(--cover-text)!important;
+  background-color:#171d35!important;
+  background-image:
+    linear-gradient(180deg,rgba(8,11,25,.48) 0%,rgba(8,11,25,.78) 48%,rgba(8,11,25,.98) 100%),
+    var(--game-cover)!important;
+  background-position:center!important;
+  background-size:cover!important;
+  background-repeat:no-repeat!important;
+  border:1px solid rgba(190,176,255,.5)!important;
+  box-shadow:0 10px 28px rgba(0,0,0,.24);
+}
+.game.game--cover,
+.game.game--cover h2,
+.game.game--cover p,
+.game.game--cover .meta,
+.game.game--cover .expansions,
+.game.game--cover .expansions strong,
+.game.game--cover .expansions li{
+  color:#fff!important;
+}
+.game.game--cover h2,
+.game.game--cover p,
+.game.game--cover .meta,
+.game.game--cover .expansions{
+  text-shadow:0 1px 3px rgba(0,0,0,.9);
+}
+.game.game--cover a{color:#fff!important;}
+.game.game--cover .tag{
+  color:#fff!important;
+  background:rgba(22,18,45,.88)!important;
+  border:1px solid rgba(235,228,255,.38)!important;
+}
+.game.game--cover .learning{
+  color:#fff!important;
+  background:rgba(81,58,34,.94)!important;
+  border-color:#c49a60!important;
+}
